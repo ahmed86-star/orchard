@@ -6,9 +6,9 @@ export DS4_TEST_STEP=0.1
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 BIN=${1:-$HERE/c_supervisor.sh}
-[ -x "$BIN" ] || { echo "console ui: no supervisor at $BIN (build it with make -C supervisor)" >&2; exit 1; }
+[ -x "$BIN" ] || { echo "console ui: no supervisor at $BIN (build it with make -C engine/supervisor)" >&2; exit 1; }
 ROOT="$HERE/.."
-CONSOLE="$ROOT/console"
+CONSOLE="$ROOT/app/console"
 PORT=${PORT:-8490}
 PLAIN_PORT=$((PORT + 1))
 RO_PORT=$((PORT + 2))
@@ -61,8 +61,8 @@ trap 'cleanup; exit 130' INT
 trap 'cleanup; exit 143' TERM
 mkdir -p "$WORK/sup" "$WORK/ro" || exit 1
 
-make -s -C "$ROOT/supervisor" >&2 || { echo "console ui: the supervisor did not build" >&2; exit 1; }
-export DS4_PLANNER_BIN=${DS4_PLANNER_BIN:-$ROOT/supervisor/jucee-supervisor}
+make -s -C "$ROOT/engine/supervisor" >&2 || { echo "console ui: the supervisor did not build" >&2; exit 1; }
+export DS4_PLANNER_BIN=${DS4_PLANNER_BIN:-$ROOT/engine/supervisor/orchard-supervisor}
 
 printf '#!/bin/sh\nexec python3 "%s/fake_model_server.py" "$@"\n' "$HERE" > "$WORK/fake_child.sh"
 chmod +x "$WORK/fake_child.sh"
@@ -70,7 +70,7 @@ chmod +x "$WORK/fake_child.sh"
 model_set() {
   python3 "$HERE/make_fake_gguf.py" "$1/models" --set console || return 1
   cat > "$1/models.ini" <<EOF
-# Jucee model registry
+# Orchard model registry
 
 [deepseek-v4-flash]
 model = $1/models/DeepSeek-V4-Flash-Q4_K_M.gguf

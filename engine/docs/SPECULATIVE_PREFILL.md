@@ -1,6 +1,6 @@
 # Speculative Prefill in DS4
 
-Prompt-compression prefill using an embedded native C/Metal Qwen3.5 draft scorer (`engine/ds4_spec_prefill.c`, `engine/ds4_qwen_runtime.c`, `engine/models/qwen35/`). Opt-in per model (`supervisor/defaults.tsv`: default off, `keep=0.25`, `chunk=32`, `min_bytes=32768`).
+Prompt-compression prefill using an embedded native C/Metal Qwen3.5 draft scorer (`engine/ds4_spec_prefill.c`, `engine/ds4_qwen_runtime.c`, `engine/models/qwen35/`). Opt-in per model (`engine/supervisor/defaults.tsv`: default off, `keep=0.25`, `chunk=32`, `min_bytes=32768`).
 
 ## Active Behavioral Contracts
 

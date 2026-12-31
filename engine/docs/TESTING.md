@@ -1,13 +1,13 @@
 # Testing and Development
 
-Engine testing methodology and gate workflow for `engine/`. Gate-reach mapping lives in `scripts/gate_reach.py` (authoritative; run `python3 clients/jw.py reach FILE...`). Individual gate mechanics live in `scripts/long-path-gate.py --help`, `scripts/speed-gate.py --help`, and `scripts/quality-gate.py --help`.
+Engine testing methodology and gate workflow for `engine/`. Gate-reach mapping lives in `scripts/gate_reach.py` (authoritative; run `python3 app/clients/jw.py reach FILE...`). Individual gate mechanics live in `scripts/long-path-gate.py --help`, `scripts/speed-gate.py --help`, and `scripts/quality-gate.py --help`.
 
 ## Local & Synthetic Checks
 
 - Build and run model-free checks with `make && make cpu && make test && make test-family-contract` (`engine/Makefile` lists all targeted `make test-*` suites).
 - Run `make test-*` kernel tests immediately after kernel edits on NaN-poisoned synthetic buffers across all row counts, splits, and Metal 3 (`DS4_METAL_DISABLE_METAL4=1`) + NAX paths.
 - Checksum tests must use non-constant payloads (constant `2.0f` words summed to `0 mod 2^32` and masked errors).
-- Never launch `ds4` or `jucee-engine` directly for real-model testing; run models through the installed app (`POST /instance`) via `clients/jw.py` and Benchmark/Compare (`CONTRIBUTING.md`).
+- Never launch `ds4` or `orchard-engine` directly for real-model testing; run models through the installed app (`POST /instance`) via `app/clients/jw.py` and Benchmark/Compare (`CONTRIBUTING.md`).
 
 ## Multi-Mac End-to-End Methodology
 
@@ -25,10 +25,10 @@ Before running `scripts/long-path-gate.py check` on a fresh machine or brand-new
 
 ## A gate model that passed before
 
-`scripts/gate_reach.py` records passing `(gate, model, build)` tuples in `~/.jucee/gate-passes.json`. When a subsequent branch or rebase touches no file reaching that family or gate (`scripts/gate_reach.py`), the standing pass stays valid and the gate skips re-running that unchanged family. Late single-family fixes use `scripts/quality-gate.py arms BRANCH OUT_DIR --changed-since PREV_SHA` so unchanged families keep standing exact Benchmarks (`same_kernel_build`).
+`scripts/gate_reach.py` records passing `(gate, model, build)` tuples in `~/.orchard/gate-passes.json`. When a subsequent branch or rebase touches no file reaching that family or gate (`scripts/gate_reach.py`), the standing pass stays valid and the gate skips re-running that unchanged family. Late single-family fixes use `scripts/quality-gate.py arms BRANCH OUT_DIR --changed-since PREV_SHA` so unchanged families keep standing exact Benchmarks (`same_kernel_build`).
 
 ## Investigating Output & Regression Failures
 
-1. Check both ranks' `/logs` (`clients/jw.py log-since`) to confirm the target code path, drafter line (`supervisor/defaults.tsv`), and native batching actually ran.
-2. Trace numerical mismatches layer-by-layer with `--debug-hash` (`DS4_METAL_GRAPH_HASH`) and diagnostic NLL (`clients/nll.py`).
+1. Check both ranks' `/logs` (`app/clients/jw.py log-since`) to confirm the target code path, drafter line (`engine/supervisor/defaults.tsv`), and native batching actually ran.
+2. Trace numerical mismatches layer-by-layer with `--debug-hash` (`DS4_METAL_GRAPH_HASH`) and diagnostic NLL (`app/clients/nll.py`).
 3. Trace batch gate failures on the *same* installed build by disabling one switch at a time with `--env` (traces record nothing).

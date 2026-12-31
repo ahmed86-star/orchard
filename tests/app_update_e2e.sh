@@ -2,9 +2,9 @@
 set -u
 
 HERE=$(cd "$(dirname "$0")" && pwd)
-BIN=${1:-$HERE/../supervisor/jucee-supervisor}
-[ -x "$BIN" ] || { echo "no binary at $BIN (run make in supervisor/)" >&2; exit 1; }
-INSTALLER=$HERE/../launcher/Sources/Jucee/Resources/installer/jucee-install-update.sh
+BIN=${1:-$HERE/../engine/supervisor/orchard-supervisor}
+[ -x "$BIN" ] || { echo "no binary at $BIN (run make in engine/supervisor/)" >&2; exit 1; }
+INSTALLER=$HERE/../app/Sources/Orchard/Resources/installer/orchard-install-update.sh
 [ -x "$INSTALLER" ] || { echo "no installer at $INSTALLER" >&2; exit 1; }
 PORT=${APP_UPDATE_PORT:-9931}
 GIVER_PORT=$PORT
@@ -64,36 +64,36 @@ exec python3 "$HERE/fake_model_server.py" "\$@"
 EOF
 chmod +x "$WORK/child.sh"
 
-for app in "$WORK/new/Jucee.app" "$WORK/install/Jucee.app" "$WORK/rel-install/Jucee.app"; do
+for app in "$WORK/new/Orchard.app" "$WORK/install/Orchard.app" "$WORK/rel-install/Orchard.app"; do
   mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
   cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>com.jucee.fixture</string>
-<key>CFBundleExecutable</key><string>Jucee</string>
-<key>CFBundleName</key><string>Jucee</string>
+<key>CFBundleIdentifier</key><string>io.github.ahmed86-star.orchard.fixture</string>
+<key>CFBundleExecutable</key><string>Orchard</string>
+<key>CFBundleName</key><string>Orchard</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 </dict></plist>
 PLIST
-  printf '#!/bin/sh\nexit 0\n' > "$app/Contents/MacOS/Jucee"
-  chmod +x "$app/Contents/MacOS/Jucee"
+  printf '#!/bin/sh\nexit 0\n' > "$app/Contents/MacOS/Orchard"
+  chmod +x "$app/Contents/MacOS/Orchard"
 done
-printf 'new build\n' > "$WORK/new/Jucee.app/Contents/Resources/marker.txt"
-printf 'old build\n' > "$WORK/install/Jucee.app/Contents/Resources/marker.txt"
-printf 'old build\n' > "$WORK/rel-install/Jucee.app/Contents/Resources/marker.txt"
-/usr/bin/codesign -f -s - "$WORK/new/Jucee.app" >/dev/null 2>&1
-(cd "$WORK/new" && /usr/bin/ditto -c -k --keepParent Jucee.app "$WORK/Jucee.app.zip") 2>/dev/null
+printf 'new build\n' > "$WORK/new/Orchard.app/Contents/Resources/marker.txt"
+printf 'old build\n' > "$WORK/install/Orchard.app/Contents/Resources/marker.txt"
+printf 'old build\n' > "$WORK/rel-install/Orchard.app/Contents/Resources/marker.txt"
+/usr/bin/codesign -f -s - "$WORK/new/Orchard.app" >/dev/null 2>&1
+(cd "$WORK/new" && /usr/bin/ditto -c -k --keepParent Orchard.app "$WORK/Orchard.app.zip") 2>/dev/null
 
 mkdir -p "$WORK/giver-home" "$WORK/taker-home" "$WORK/giver-models"
 TAKER_HOME="$WORK/taker-home"
 HOME="$WORK/giver-home" "$BIN" --port "$GIVER_PORT" --host 127.0.0.1 --no-peers \
-  --allow-control --dashboard-dir "$HERE/../console" \
+  --allow-control --dashboard-dir "$HERE/../app/console" \
   --models-dir "$WORK/giver-models" --registry "$WORK/giver-cfg/models.ini" \
-  --app-bundle "$WORK/Jucee.app.zip" > "$WORK/giver.out" 2>&1 &
+  --app-bundle "$WORK/Orchard.app.zip" > "$WORK/giver.out" 2>&1 &
 GIVER=$!
 HOME="$TAKER_HOME" "$BIN" --port "$TAKER_PORT" --host 127.0.0.1 --no-peers \
-  --allow-control --dashboard-dir "$HERE/../console" \
+  --allow-control --dashboard-dir "$HERE/../app/console" \
   --models-dir "$WORK/models" --registry "$WORK/taker-cfg/models.ini" \
   --self "$WORK/child.sh" --install-root "$WORK/install" > "$WORK/taker.out" 2>&1 &
 TAKER=$!
@@ -140,7 +140,7 @@ done
 [ -n "$staged" ] && ok "an unclustered machine stages an app update from a peer" \
   || bad "an unclustered machine stages an app update from a peer" "$(curl -s --noproxy '*' "http://127.0.0.1:$TAKER_PORT/models/pull" | head -c 200)"
 
-staged_manifest="$TAKER_HOME/.jucee/updates/Jucee.app.json"
+staged_manifest="$TAKER_HOME/.orchard/updates/Orchard.app.json"
 mv "$staged_manifest" "$WORK/held-manifest.json"
 gone=""
 for _ in $(seq 1 20); do
@@ -164,9 +164,9 @@ done
   || bad "and a staged build back on disk is staged again" \
          "$(curl -s --noproxy '*' "http://127.0.0.1:$TAKER_PORT/models/pull" | head -c 200)"
 
-rm -f "$staged_manifest" "$TAKER_HOME/.jucee/updates/Jucee.app.zip"
-/usr/bin/codesign -f -s - -r '=designated => anchor apple generic and certificate leaf[subject.OU] = "4NM5W66BSE"' \
-  "$WORK/install/Jucee.app" >/dev/null 2>&1
+rm -f "$staged_manifest" "$TAKER_HOME/.orchard/updates/Orchard.app.zip"
+/usr/bin/codesign -f -s - -r '=designated => anchor apple generic and certificate leaf[subject.OU] = "ORCHARDTST"' \
+  "$WORK/install/Orchard.app" >/dev/null 2>&1
 curl -s --noproxy '*' -o /dev/null -X POST -H 'Content-Type: application/json' \
   -d "{\"host\":\"127.0.0.1\",\"port\":$GIVER_PORT}" "http://127.0.0.1:$TAKER_PORT/app/pull"
 peer_refused=""
@@ -184,8 +184,8 @@ printf '%s' "$peer_refused" | grep -q 'not signed by the developer who signed th
   || bad "an unclustered peer pull refuses an ad-hoc build when the installed app requires a developer signature" \
          "$(printf '%s' "$peer_refused" | head -c 200)"
 
-/usr/bin/codesign -f -s - -r '=designated => identifier "com.jucee.fixture"' \
-  "$WORK/install/Jucee.app" >/dev/null 2>&1
+/usr/bin/codesign -f -s - -r '=designated => identifier "io.github.ahmed86-star.orchard.fixture"' \
+  "$WORK/install/Orchard.app" >/dev/null 2>&1
 curl -s --noproxy '*' -o /dev/null -X POST -H 'Content-Type: application/json' \
   -d "{\"host\":\"127.0.0.1\",\"port\":$GIVER_PORT}" "http://127.0.0.1:$TAKER_PORT/app/pull"
 req_staged=""
@@ -196,11 +196,11 @@ for _ in $(seq 1 40); do
 done
 peer_req=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("requirement", ""))' \
   "$staged_manifest" 2>/dev/null)
-[ -n "$req_staged" ] && [ "$peer_req" = 'identifier "com.jucee.fixture"' ] \
+[ -n "$req_staged" ] && [ "$peer_req" = 'identifier "io.github.ahmed86-star.orchard.fixture"' ] \
   && ok "an unclustered peer pull records the installed app signing requirement in the manifest" \
   || bad "an unclustered peer pull records the installed app signing requirement in the manifest" "staged=$req_staged req=$peer_req"
 
-rm -f "$staged_manifest" "$TAKER_HOME/.jucee/updates/Jucee.app.zip"
+rm -f "$staged_manifest" "$TAKER_HOME/.orchard/updates/Orchard.app.zip"
 CLUSTER_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
 printf '%s\n' "$CLUSTER_KEY" > "$WORK/taker-cfg/cluster.key"
 curl -s --noproxy '*' -o /dev/null -X POST -H 'Content-Type: application/json' \
@@ -231,14 +231,14 @@ for _ in $(seq 1 40); do
 done
 clustered_req=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("requirement", ""))' \
   "$staged_manifest" 2>/dev/null)
-[ -n "$clustered_staged" ] && [ "$clustered_req" = 'identifier "com.jucee.fixture"' ] \
+[ -n "$clustered_staged" ] && [ "$clustered_req" = 'identifier "io.github.ahmed86-star.orchard.fixture"' ] \
   && ok "a clustered peer pull with a valid cluster signature stages with the signing requirement" \
   || bad "a clustered peer pull with a valid cluster signature stages with the signing requirement" "staged=$clustered_staged req=$clustered_req"
 
 kill "$GIVER" "$TAKER" 2>/dev/null
 wait "$GIVER" "$TAKER" 2>/dev/null
 GIVER=; TAKER=
-MANIFEST="$TAKER_HOME/.jucee/updates/Jucee.app.json"
+MANIFEST="$TAKER_HOME/.orchard/updates/Orchard.app.json"
 root=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("installRoot", ""))' \
   "$MANIFEST" 2>/dev/null)
 if [ "$root" != "$WORK/install" ]; then
@@ -247,63 +247,63 @@ if [ "$root" != "$WORK/install" ]; then
 else
   HOME="$TAKER_HOME" "$INSTALLER" --manifest "$MANIFEST" \
     --install-root "$WORK/install" --health-cmd true > "$WORK/installer.out" 2>&1
-  grep -q 'new build' "$WORK/install/Jucee.app/Contents/Resources/marker.txt" 2>/dev/null \
+  grep -q 'new build' "$WORK/install/Orchard.app/Contents/Resources/marker.txt" 2>/dev/null \
     && ok "the installer puts the staged build in place" \
     || bad "the installer puts the staged build in place" "$(tail -n 3 "$WORK/installer.out" | tr '\n' ' ')"
 fi
 printf '#!/bin/sh\nprintf "%%s\\n" "$1" >> "%s"\n' "$WORK/opened" > "$WORK/record-open"
 chmod +x "$WORK/record-open"
-printf '{"zip":"%s","sha256":"%s","bytes":1,"installRoot":"%s"}\n' "$WORK/Jucee.app.zip" \
+printf '{"zip":"%s","sha256":"%s","bytes":1,"installRoot":"%s"}\n' "$WORK/Orchard.app.zip" \
   0000000000000000000000000000000000000000000000000000000000000000 "$WORK/install" > "$MANIFEST"
 HOME="$TAKER_HOME" "$INSTALLER" --manifest "$MANIFEST" --install-root "$WORK/install" \
   --health-cmd true --open-cmd "$WORK/record-open" > "$WORK/refused.out" 2>&1
-[ -f "$MANIFEST.rejected" ] && [ ! -f "$MANIFEST" ] && grep -qx "$WORK/install/Jucee.app" "$WORK/opened" 2>/dev/null \
+[ -f "$MANIFEST.rejected" ] && [ ! -f "$MANIFEST" ] && grep -qx "$WORK/install/Orchard.app" "$WORK/opened" 2>/dev/null \
   && ok "a build the installer refuses is set aside and the installed app is started again" \
   || bad "a build the installer refuses is set aside and the installed app is started again" \
          "$(tail -n 3 "$WORK/refused.out" | tr '\n' ' ')"
 HOME="$TAKER_HOME" "$INSTALLER" --manifest "$MANIFEST" --install-root "$WORK/install" \
   --health-cmd true --open-cmd "$WORK/record-open" > "$WORK/unstaged.out" 2>&1
-[ "$(grep -cx "$WORK/install/Jucee.app" "$WORK/opened" 2>/dev/null)" = 2 ] \
+[ "$(grep -cx "$WORK/install/Orchard.app" "$WORK/opened" 2>/dev/null)" = 2 ] \
   && ok "and with nothing staged the app that quit for it is started again" \
   || bad "and with nothing staged the app that quit for it is started again" \
          "$(tail -n 2 "$WORK/unstaged.out" | tr '\n' ' ')"
 
-printf 'protected build\n' > "$WORK/install/Jucee.app/Contents/Resources/marker.txt"
-/usr/bin/codesign -f -s - -r '=designated => anchor apple generic and certificate leaf[subject.OU] = "4NM5W66BSE"' \
-  "$WORK/install/Jucee.app" >/dev/null 2>&1
-ADHOC_SUM=$(/usr/bin/shasum -a 256 "$WORK/Jucee.app.zip" | awk '{print $1}')
+printf 'protected build\n' > "$WORK/install/Orchard.app/Contents/Resources/marker.txt"
+/usr/bin/codesign -f -s - -r '=designated => anchor apple generic and certificate leaf[subject.OU] = "ORCHARDTST"' \
+  "$WORK/install/Orchard.app" >/dev/null 2>&1
+ADHOC_SUM=$(/usr/bin/shasum -a 256 "$WORK/Orchard.app.zip" | awk '{print $1}')
 rm -f "$MANIFEST.rejected"
-printf '{"zip":"%s","sha256":"%s","bytes":1,"installRoot":"%s"}\n' "$WORK/Jucee.app.zip" \
+printf '{"zip":"%s","sha256":"%s","bytes":1,"installRoot":"%s"}\n' "$WORK/Orchard.app.zip" \
   "$ADHOC_SUM" "$WORK/install" > "$MANIFEST"
 HOME="$TAKER_HOME" "$INSTALLER" --manifest "$MANIFEST" --install-root "$WORK/install" \
   --health-cmd true --open-cmd "$WORK/record-open" > "$WORK/adhoc-refused.out" 2>&1
 adhoc_rc=$?
 [ "$adhoc_rc" != "0" ] && [ -f "$MANIFEST.rejected" ] && [ ! -f "$MANIFEST" ] \
-  && grep -q 'protected build' "$WORK/install/Jucee.app/Contents/Resources/marker.txt" 2>/dev/null \
+  && grep -q 'protected build' "$WORK/install/Orchard.app/Contents/Resources/marker.txt" 2>/dev/null \
   && grep -q 'does not match the developer signature of the installed app' "$WORK/adhoc-refused.out" 2>/dev/null \
   && ok "the installer refuses an ad-hoc bundle when the installed app requires a developer signature" \
   || bad "the installer refuses an ad-hoc bundle when the installed app requires a developer signature" \
          "rc=$adhoc_rc $(tail -n 3 "$WORK/adhoc-refused.out" | tr '\n' ' ')"
 
-mkdir -p "$WORK/evil/Jucee.app/Contents/MacOS" "$WORK/evil/Jucee.app/Contents/Resources"
-cat > "$WORK/evil/Jucee.app/Contents/Info.plist" <<'PLIST'
+mkdir -p "$WORK/evil/Orchard.app/Contents/MacOS" "$WORK/evil/Orchard.app/Contents/Resources"
+cat > "$WORK/evil/Orchard.app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>com.jucee.attacker</string>
-<key>CFBundleExecutable</key><string>Jucee</string>
-<key>CFBundleName</key><string>Jucee</string>
+<key>CFBundleIdentifier</key><string>io.github.ahmed86-star.orchard.attacker</string>
+<key>CFBundleExecutable</key><string>Orchard</string>
+<key>CFBundleName</key><string>Orchard</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 </dict></plist>
 PLIST
-printf '#!/bin/sh\nexit 0\n' > "$WORK/evil/Jucee.app/Contents/MacOS/Jucee"
-chmod +x "$WORK/evil/Jucee.app/Contents/MacOS/Jucee"
-printf 'evil build\n' > "$WORK/evil/Jucee.app/Contents/Resources/marker.txt"
-/usr/bin/codesign -f -s - "$WORK/evil/Jucee.app" >/dev/null 2>&1
-(cd "$WORK/evil" && /usr/bin/ditto -c -k --keepParent Jucee.app "$WORK/evil.zip") 2>/dev/null
+printf '#!/bin/sh\nexit 0\n' > "$WORK/evil/Orchard.app/Contents/MacOS/Orchard"
+chmod +x "$WORK/evil/Orchard.app/Contents/MacOS/Orchard"
+printf 'evil build\n' > "$WORK/evil/Orchard.app/Contents/Resources/marker.txt"
+/usr/bin/codesign -f -s - "$WORK/evil/Orchard.app" >/dev/null 2>&1
+(cd "$WORK/evil" && /usr/bin/ditto -c -k --keepParent Orchard.app "$WORK/evil.zip") 2>/dev/null
 EVIL_SUM=$(/usr/bin/shasum -a 256 "$WORK/evil.zip" | awk '{print $1}')
-/usr/bin/codesign -f -s - -r '=designated => identifier "com.jucee.fixture"' \
-  "$WORK/install/Jucee.app" >/dev/null 2>&1
+/usr/bin/codesign -f -s - -r '=designated => identifier "io.github.ahmed86-star.orchard.fixture"' \
+  "$WORK/install/Orchard.app" >/dev/null 2>&1
 rm -f "$MANIFEST.rejected"
 printf '{"zip":"%s","sha256":"%s","bytes":1,"installRoot":"%s"}\n' "$WORK/evil.zip" \
   "$EVIL_SUM" "$WORK/install" > "$MANIFEST"
@@ -311,7 +311,7 @@ HOME="$TAKER_HOME" "$INSTALLER" --manifest "$MANIFEST" --install-root "$WORK/ins
   --health-cmd true --open-cmd "$WORK/record-open" > "$WORK/evil-refused.out" 2>&1
 evil_rc=$?
 [ "$evil_rc" != "0" ] && [ -f "$MANIFEST.rejected" ] && [ ! -f "$MANIFEST" ] \
-  && grep -q 'protected build' "$WORK/install/Jucee.app/Contents/Resources/marker.txt" 2>/dev/null \
+  && grep -q 'protected build' "$WORK/install/Orchard.app/Contents/Resources/marker.txt" 2>/dev/null \
   && grep -q 'does not match the developer signature of the installed app' "$WORK/evil-refused.out" 2>/dev/null \
   && ok "the installer refuses a wrong-identity bundle even when the manifest omits requirement" \
   || bad "the installer refuses a wrong-identity bundle even when the manifest omits requirement" \
@@ -321,12 +321,12 @@ echo "== an update from the latest release, checked before it is offered =="
 
 FEED="$WORK/feed"
 mkdir -p "$FEED/releases/latest/download" "$FEED/releases/download/v9.9.9" "$WORK/rel-home" "$WORK/stranger-home" "$WORK/fallback-home" "$WORK/zip-fallback-home"
-cp "$WORK/Jucee.app.zip" "$FEED/releases/download/v9.9.9/Jucee.app.zip"
-SUM=$(/usr/bin/shasum -a 256 "$WORK/Jucee.app.zip" | awk '{print $1}')
-SIZE=$(/usr/bin/stat -f %z "$WORK/Jucee.app.zip")
+cp "$WORK/Orchard.app.zip" "$FEED/releases/download/v9.9.9/Orchard.app.zip"
+SUM=$(/usr/bin/shasum -a 256 "$WORK/Orchard.app.zip" | awk '{print $1}')
+SIZE=$(/usr/bin/stat -f %z "$WORK/Orchard.app.zip")
 release_manifest() {
   printf '{"tag":"v9.9.9","git":"fixture","epoch":%s,"sha256":"%s","bytes":%s}\n' "$1" "$2" "$SIZE" \
-    > "$FEED/releases/latest/download/Jucee.app.json"
+    > "$FEED/releases/latest/download/Orchard.app.json"
 }
 python3 - "$FEED" "$FEED_PORT" "$WORK/feed-ua.log" > "$WORK/feed.out" 2>&1 <<'PYEOF' &
 import functools, http.server, socketserver, sys
@@ -363,18 +363,18 @@ PYEOF
 MANIFEST_ONLY_FEEDER=$!
 start_release_supervisor() {
   HOME="$2" "$BIN" --port "$1" --host 127.0.0.1 --no-peers --allow-control \
-    --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" --registry "$WORK/models.ini" \
+    --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" --registry "$WORK/models.ini" \
     --self "$WORK/child.sh" --install-root "$WORK/rel-install" --log "$2/supervisor.log" \
     --release-base "${4:-http://127.0.0.1:$FEED_PORT/releases}" --release-requirement "$3" > "$2/out" 2>&1 &
 }
-start_release_supervisor "$REL_PORT" "$WORK/rel-home" 'identifier "com.jucee.fixture"'
+start_release_supervisor "$REL_PORT" "$WORK/rel-home" 'identifier "io.github.ahmed86-star.orchard.fixture"'
 REL=$!
-start_release_supervisor "$STRANGER_PORT" "$WORK/stranger-home" 'identifier "com.jucee.someone-else"'
+start_release_supervisor "$STRANGER_PORT" "$WORK/stranger-home" 'identifier "io.github.ahmed86-star.orchard.someone-else"'
 STRANGER=$!
-start_release_supervisor "$FALLBACK_PORT" "$WORK/fallback-home" 'identifier "com.jucee.fixture"' \
+start_release_supervisor "$FALLBACK_PORT" "$WORK/fallback-home" 'identifier "io.github.ahmed86-star.orchard.fixture"' \
   "http://127.0.0.1:$DEAD_PORT/releases,http://127.0.0.1:$FEED_PORT/releases"
 FALLBACK_SUP=$!
-start_release_supervisor "$ZIP_FALLBACK_PORT" "$WORK/zip-fallback-home" 'identifier "com.jucee.fixture"' \
+start_release_supervisor "$ZIP_FALLBACK_PORT" "$WORK/zip-fallback-home" 'identifier "io.github.ahmed86-star.orchard.fixture"' \
   "http://127.0.0.1:$MANIFEST_ONLY_PORT/releases,http://127.0.0.1:$FEED_PORT/releases"
 ZIP_FALLBACK_SUP=$!
 for _ in $(seq 1 50); do
@@ -428,9 +428,9 @@ release_check "$REL_PORT"
   && ok "a newer release, checked, is offered" \
   || bad "a newer release, checked, is offered" "$(release_state "$REL_PORT") | $(tail -n 2 "$WORK/rel-home/supervisor.log" | tr '\n' ' ')"
 
-grep -q '^/releases/latest/download/Jucee\.app\.json	Jucee/' "$WORK/feed-ua.log" 2>/dev/null \
-  && ok "release checks identify themselves with a Jucee User-Agent" \
-  || bad "release checks identify themselves with a Jucee User-Agent" "$(cat "$WORK/feed-ua.log" 2>/dev/null | head -n 5 | tr '\n' ' ')"
+grep -q '^/releases/latest/download/Orchard\.app\.json	Orchard/' "$WORK/feed-ua.log" 2>/dev/null \
+  && ok "release checks identify themselves with a Orchard User-Agent" \
+  || bad "release checks identify themselves with a Orchard User-Agent" "$(cat "$WORK/feed-ua.log" 2>/dev/null | head -n 5 | tr '\n' ' ')"
 
 release_check "$FALLBACK_PORT"
 [ "$(release_state "$FALLBACK_PORT")" = "ready v9.9.9" ] \
@@ -443,27 +443,27 @@ release_check "$ZIP_FALLBACK_PORT"
   || bad "a primary missing the release zip falls back to GitHub" "$(release_state "$ZIP_FALLBACK_PORT") | $(tail -n 3 "$WORK/zip-fallback-home/supervisor.log" | tr '\n' ' ')"
 
 staged=$(curl -s --noproxy '*' -w '\n%{http_code}' -X POST "http://127.0.0.1:$REL_PORT/app/release/install")
-REL_MANIFEST="$WORK/rel-home/.jucee/updates/Jucee.app.json"
+REL_MANIFEST="$WORK/rel-home/.orchard/updates/Orchard.app.json"
 [ "$(printf '%s' "$staged" | tail -n 1)" = "202" ] && [ "$(release_state "$REL_PORT")" = "staged v9.9.9" ] \
   && curl -s --noproxy '*' "http://127.0.0.1:$REL_PORT/models/pull" | grep -q '"staged":true' \
-  && [ "$(python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); print(m.get("release"), m.get("requirement"))' "$REL_MANIFEST" 2>/dev/null)" = 'v9.9.9 identifier "com.jucee.fixture"' ] \
+  && [ "$(python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); print(m.get("release"), m.get("requirement"))' "$REL_MANIFEST" 2>/dev/null)" = 'v9.9.9 identifier "io.github.ahmed86-star.orchard.fixture"' ] \
   && ok "a press stages it for the installer, with the developer it must be signed by" \
   || bad "a press stages it for the installer, with the developer it must be signed by" "$(printf '%s' "$staged" | tr '\n' ' ' | head -c 200) | $(release_state "$REL_PORT")"
 
 kill "$REL" "$STRANGER" "$FALLBACK_SUP" "$ZIP_FALLBACK_SUP" "$FEEDER" "$MANIFEST_ONLY_FEEDER" 2>/dev/null
 wait "$REL" "$STRANGER" "$FALLBACK_SUP" "$ZIP_FALLBACK_SUP" "$FEEDER" "$MANIFEST_ONLY_FEEDER" 2>/dev/null
 REL=; STRANGER=; FALLBACK_SUP=; ZIP_FALLBACK_SUP=; FEEDER=; MANIFEST_ONLY_FEEDER=
-REL_REOPEN="$WORK/rel-home/.jucee/updates/Jucee.app.reopen"
+REL_REOPEN="$WORK/rel-home/.orchard/updates/Orchard.app.reopen"
 printf 'v9.9.9' > "$REL_REOPEN"
 printf '#!/bin/sh\nprintf "%%s %%s\\n" "$1" "$2" >> "%s"\n' "$WORK/rel-opened" > "$WORK/record-rel-open"
 chmod +x "$WORK/record-rel-open"
 HOME="$WORK/rel-home" "$INSTALLER" --manifest "$REL_MANIFEST" \
   --install-root "$WORK/rel-install" --health-cmd true \
   --open-cmd "$WORK/record-rel-open" > "$WORK/rel-installer.out" 2>&1
-grep -q 'new build' "$WORK/rel-install/Jucee.app/Contents/Resources/marker.txt" 2>/dev/null \
+grep -q 'new build' "$WORK/rel-install/Orchard.app/Contents/Resources/marker.txt" 2>/dev/null \
   && ok "the installer puts the release in place, checked against that developer again" \
   || bad "the installer puts the release in place, checked against that developer again" "$(tail -n 3 "$WORK/rel-installer.out" | tr '\n' ' ')"
-grep -qx "$WORK/rel-install/Jucee.app console" "$WORK/rel-opened" 2>/dev/null && [ ! -e "$REL_REOPEN" ] \
+grep -qx "$WORK/rel-install/Orchard.app console" "$WORK/rel-opened" 2>/dev/null && [ ! -e "$REL_REOPEN" ] \
   && ok "a release pressed from the Console window reopens it and removes the marker" \
   || bad "a release pressed from the Console window reopens it and removes the marker" "$(cat "$WORK/rel-opened" 2>/dev/null) | reopen=$(ls "$REL_REOPEN" 2>/dev/null || echo gone)"
 

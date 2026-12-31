@@ -1,0 +1,21 @@
+name: Feature request
+description: Something you'd like Orchard to do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+    validations:
+      required: true
+  - type: input
+    id: macs
+    attributes:
+      label: Your Macs
+      description: Chip and memory of each, if it matters here.

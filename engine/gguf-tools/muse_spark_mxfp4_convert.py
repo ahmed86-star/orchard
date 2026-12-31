@@ -829,7 +829,7 @@ def run_selftest():
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Convert Intel MXFP4 Muse Spark safetensors to sharded Jucee GGUFs")
+    ap = argparse.ArgumentParser(description="Convert Intel MXFP4 Muse Spark safetensors to sharded Orchard GGUFs")
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--plan", action="store_true")
     ap.add_argument("--wait", action="store_true")

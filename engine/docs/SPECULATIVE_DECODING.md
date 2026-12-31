@@ -1,6 +1,6 @@
 # Speculative Decoding
 
-Drafting architectures and exact-verification contracts across model families (`engine/core/ds4_core_spec.c`, `engine/core/ds4_core_dflash.c`, `engine/core/ds4_core_dspark.m`). Authoritative shipped drafter matrix by family and launch mode lives in `supervisor/defaults.tsv` (checked by `scripts/long-path-gate.py` and `scripts/defaults-check.py`).
+Drafting architectures and exact-verification contracts across model families (`engine/core/ds4_core_spec.c`, `engine/core/ds4_core_dflash.c`, `engine/core/ds4_core_dspark.m`). Authoritative shipped drafter matrix by family and launch mode lives in `engine/supervisor/defaults.tsv` (checked by `scripts/long-path-gate.py` and `scripts/defaults-check.py`).
 
 ## Drafting Architectures
 

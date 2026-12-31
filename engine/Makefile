@@ -30,7 +30,7 @@ ifeq ($(findstring n,$(MAKE_FLAG_LETTERS))$(findstring q,$(MAKE_FLAG_LETTERS))$(
 BUILD_FLAGS_REFRESH := $(shell new='$(subst ','\'',$(BUILD_FLAGS))'; f='$(BUILD_FLAGS_STAMP)'; if [ -f "$$f" ] && [ "$$(cat "$$f")" = "$$new" ]; then exit 0; fi; [ -f "$$f" ] && sleep 1; printf '%s\n' "$$new" > "$$f.$$$$" && mv -f "$$f.$$$$" "$$f")
 endif
 $(BUILD_FLAGS_STAMP):
-$(wildcard *.o */*.o */*/*.o) ds4 jucee-engine ds4-bench ds4-eval ds4-agent jucee-gguf-join: $(BUILD_FLAGS_STAMP)
+$(wildcard *.o */*.o */*/*.o) ds4 orchard-engine ds4-bench ds4-eval ds4-agent orchard-gguf-join: $(BUILD_FLAGS_STAMP)
 
 LDLIBS ?= -lm -pthread
 METAL_SRCS := $(wildcard models/*/*.metal) $(wildcard core/*.metal)
@@ -53,12 +53,12 @@ CPU_CORE_OBJS = ds4_cpu.o core/ds4_core_disk_rows.o core/ds4_core_stage_shard.o 
 .PHONY: metal-decode-schedule-bench metal-speculative-variant-bench metal-prefill-variant-bench metal-dense-quant-bench session-concurrency-bench check-mxfp4-half-lut
 .PHONY: test-metal-moe-prefill test-metal-dense-mpp
 
-all: ds4 jucee-engine ds4-bench ds4-eval ds4-agent jucee-gguf-join
+all: ds4 orchard-engine ds4-bench ds4-eval ds4-agent orchard-gguf-join
 
 help:
 	@echo "DS4 build targets:"
-	@echo "  make              Build Metal ./ds4, ./jucee-engine, ./ds4-bench, ./ds4-eval, and ./ds4-agent"
-	@echo "  make cpu          Build CPU-only ./ds4, ./jucee-engine, ./ds4-bench, ./ds4-eval, and ./ds4-agent"
+	@echo "  make              Build Metal ./ds4, ./orchard-engine, ./ds4-bench, ./ds4-eval, and ./ds4-agent"
+	@echo "  make cpu          Build CPU-only ./ds4, ./orchard-engine, ./ds4-bench, ./ds4-eval, and ./ds4-agent"
 	@echo "  make test         Build and run tests"
 	@echo "  make metal-decode-schedule-bench  Build the balanced Metal decode schedule benchmark"
 	@echo "  make metal-speculative-variant-bench  Build the balanced Metal speculative feature benchmark"
@@ -79,7 +79,7 @@ QWEN_OBJS = ds4_qwen_lifecycle.o ds4_qwen_runtime.o ds4_qwen_scorer.o
 ds4: ds4_cli.o ds4_help.o ds4_prompt_prefix.o ds4_spec_prefill.o linenoise.o $(QWEN_OBJS) $(CORE_OBJS)
 	$(CC) $(CFLAGS) -o $@ ds4_cli.o ds4_help.o ds4_prompt_prefix.o ds4_spec_prefill.o linenoise.o $(QWEN_OBJS) $(CORE_OBJS) $(METAL_LDLIBS)
 
-jucee-engine: ds4_server.o ds4_help.o ds4_kvstore.o ds4_spec_prefill.o rax.o $(QWEN_OBJS) $(CORE_OBJS)
+orchard-engine: ds4_server.o ds4_help.o ds4_kvstore.o ds4_spec_prefill.o rax.o $(QWEN_OBJS) $(CORE_OBJS)
 	$(CC) $(CFLAGS) -o $@ ds4_server.o ds4_help.o ds4_kvstore.o ds4_spec_prefill.o rax.o $(QWEN_OBJS) $(CORE_OBJS) $(METAL_LDLIBS)
 
 ds4-bench: ds4_bench.o ds4_help.o ds4_spec_prefill.o $(CORE_OBJS)
@@ -91,7 +91,7 @@ ds4-eval: ds4_eval.o ds4_eval_cases.o ds4_help.o ds4_spec_prefill.o $(CORE_OBJS)
 ds4-agent: ds4_agent.o ds4_help.o ds4_prompt_prefix.o ds4_spec_prefill.o ds4_web.o ds4_kvstore.o linenoise.o $(QWEN_OBJS) $(CORE_OBJS)
 	$(CC) $(CFLAGS) -o $@ ds4_agent.o ds4_help.o ds4_prompt_prefix.o ds4_spec_prefill.o ds4_web.o ds4_kvstore.o linenoise.o $(QWEN_OBJS) $(CORE_OBJS) $(METAL_LDLIBS)
 
-jucee-gguf-join: gguf-tools/gguf_join_split.c
+orchard-gguf-join: gguf-tools/gguf_join_split.c
 	$(CC) $(QUALITY_CFLAGS) -o $@ gguf-tools/gguf_join_split.c
 
 gguf-tools/quality-testing/score_official: gguf-tools/quality-testing/score_official.c ds4.h ds4_distributed.h ds4_tp.h $(CORE_OBJS) rax.o
@@ -489,7 +489,7 @@ test-glm53-dfly2-gguf: tests/test_glm53_dfly2_gguf
 	./tests/test_glm53_dfly2_gguf
 test-glm53-dfly2: tests/test_glm53_dfly2
 	@test -f "$(DS4_TEST_MODEL)" || { echo "FAIL DS4_TEST_MODEL not set or missing"; exit 1; }
-	./tests/test_glm53_dfly2 "$(DS4_TEST_MODEL)" "$${DS4_GLM53_DFLY2:-$$(dirname "$(DS4_TEST_MODEL)")/GLM-5.3-Flash-DFly2-Q4_K.gguf}" "$${DS4_GLM53_MMPROJ:-$$(dirname "$(DS4_TEST_MODEL)")/GLM-5.3-Flash-Vision-Encoder.gguf}" "$${DS4_GLM53_IMAGE:-/Applications/Jucee.app/Contents/Resources/console/apple-touch-icon.png}"
+	./tests/test_glm53_dfly2 "$(DS4_TEST_MODEL)" "$${DS4_GLM53_DFLY2:-$$(dirname "$(DS4_TEST_MODEL)")/GLM-5.3-Flash-DFly2-Q4_K.gguf}" "$${DS4_GLM53_MMPROJ:-$$(dirname "$(DS4_TEST_MODEL)")/GLM-5.3-Flash-Vision-Encoder.gguf}" "$${DS4_GLM53_IMAGE:-/Applications/Orchard.app/Contents/Resources/console/apple-touch-icon.png}"
 tests/test_hy4_dfly2: tests/test_hy4_dfly2.c ds4_unity.c $(ENGINE_SRCS) $(filter-out ds4.o $(FAMILY_OBJS),$(CORE_OBJS))
 	$(CC) $(filter-out -ffast-math,$(CFLAGS)) -Wno-unused-function -I. -o $@ tests/test_hy4_dfly2.c $(filter-out ds4.o $(FAMILY_OBJS),$(CORE_OBJS)) $(METAL_LDLIBS)
 
@@ -545,7 +545,7 @@ metal-dense-quant-bench: speed-bench/metal_dense_quant_bench
 
 cpu: ds4_cli_cpu.o ds4_server_cpu.o ds4_bench_cpu.o ds4_eval_cpu.o ds4_eval_cases.o ds4_agent_cpu.o ds4_help.o ds4_prompt_prefix.o ds4_spec_prefill.o ds4_web.o ds4_kvstore.o linenoise.o rax.o $(CPU_CORE_OBJS)
 	$(CC) $(CFLAGS) -o ds4 ds4_cli_cpu.o ds4_help.o ds4_prompt_prefix.o ds4_spec_prefill.o linenoise.o $(CPU_CORE_OBJS) $(CPU_LDLIBS)
-	$(CC) $(CFLAGS) -o jucee-engine ds4_server_cpu.o ds4_help.o ds4_kvstore.o ds4_spec_prefill.o rax.o $(CPU_CORE_OBJS) $(CPU_LDLIBS)
+	$(CC) $(CFLAGS) -o orchard-engine ds4_server_cpu.o ds4_help.o ds4_kvstore.o ds4_spec_prefill.o rax.o $(CPU_CORE_OBJS) $(CPU_LDLIBS)
 	$(CC) $(CFLAGS) -o ds4-bench ds4_bench_cpu.o ds4_help.o ds4_spec_prefill.o $(CPU_CORE_OBJS) $(CPU_LDLIBS)
 	$(CC) $(CFLAGS) -o ds4-eval ds4_eval_cpu.o ds4_eval_cases.o ds4_help.o ds4_spec_prefill.o $(CPU_CORE_OBJS) $(CPU_LDLIBS)
 	$(CC) $(CFLAGS) -o ds4-agent ds4_agent_cpu.o ds4_help.o ds4_prompt_prefix.o ds4_spec_prefill.o ds4_web.o ds4_kvstore.o linenoise.o $(CPU_CORE_OBJS) $(CPU_LDLIBS)
@@ -1885,7 +1885,7 @@ tests/qwen_native_quality: tests/qwen_native_quality.o ds4_qwen_runtime.o ds4_qw
 ds4_qwen_lifecycle.o: ds4_qwen_lifecycle.c ds4_qwen_lifecycle.h ds4_qwen_runtime.h ds4_qwen_scorer.h ds4_spec_prefill.h ds4.h
 	$(CC) $(CFLAGS) -I. -c -o $@ $<
 
-ds4-server-native: jucee-engine
+ds4-server-native: orchard-engine
 
 tests/test_qwen_lifecycle.o: tests/test_qwen_lifecycle.c ds4_qwen_lifecycle.h ds4_qwen_runtime.h ds4_qwen_scorer.h ds4.h
 	$(CC) $(filter-out -ffast-math,$(CFLAGS)) -I. -c -o $@ $<
@@ -1980,7 +1980,7 @@ tests/test_web_recovery: tests/test_web_recovery.c ds4_web.c ds4_web.h
 
 test: ds4_test ds4_agent_test ds4-eval q4k-dot-test mxfp4-dot-test test-session-state test-multi-machine test-engram test-decode-follow test-web-recovery \
 	tests/test_layer_pack tests/test_engine_mgpu_placement tests/test_engine_teardown \
-	tests/test_deepseek4_vision_image tests/test_image_decode tests/test_prompt_prefix $(SAMPLING_TEST) ds4 jucee-engine ds4-bench ds4-agent
+	tests/test_deepseek4_vision_image tests/test_image_decode tests/test_prompt_prefix $(SAMPLING_TEST) ds4 orchard-engine ds4-bench ds4-agent
 	./ds4-eval --validate-cases
 	./ds4-eval --self-test-extractors
 	./ds4_agent_test
@@ -2028,7 +2028,7 @@ mxfp4-dot-test: tests/test_mxfp4_dot.c
 	./tests/test_mxfp4_dot
 
 .PHONY: test-download-model
-test-download-model: jucee-gguf-join
+test-download-model: orchard-gguf-join
 	python3 tests/test_model_download.py
 
 .PHONY: test-quality-api
@@ -2066,7 +2066,7 @@ clean:
 	rm -f tests/test_tp_rdma tests/test_tp_link tests/test_tp_tcp tests/test_tp_rdma_stub tests/test_rows_follow tests/test_decode_follow
 	rm -f tests/test_metal_tp_spec
 	rm -f tests/test_metal_tp_cancel
-	rm -f ds4 jucee-engine ds4-server ds4-bench ds4-eval ds4-agent jucee-gguf-join ds4-gguf-join ds4_cpu ds4_native ds4_server_test ds4_test ds4_agent_test gguf-tools/quality-testing/score_official gguf-tools/quality-testing/score_official.o speed-bench/metal_decode_schedule_bench speed-bench/metal_speculative_variant_bench speed-bench/metal_prefill_variant_bench speed-bench/*.o tests/test_q4k_dot tests/test_mxfp4_dot tests/test_mxfp4_metal tests/test_metal_session_batch tests/test_metal_moe_prefill tests/test_qwen4_moe_mm_specialize tests/test_qwen4_conv_parallel tests/test_q8_prefill_variants tests/test_metal_dense_mpp tests/test_glm53_kda tests/test_glm53_vision_engine tests/test_glm53_vision_prompt tests/test_deepseek4_vision_image tests/test_prompt_prefix tests/test_sampling tests/*.o *.o models/*/*.o core/*.o
+	rm -f ds4 orchard-engine ds4-server ds4-bench ds4-eval ds4-agent orchard-gguf-join ds4-gguf-join ds4_cpu ds4_native ds4_server_test ds4_test ds4_agent_test gguf-tools/quality-testing/score_official gguf-tools/quality-testing/score_official.o speed-bench/metal_decode_schedule_bench speed-bench/metal_speculative_variant_bench speed-bench/metal_prefill_variant_bench speed-bench/*.o tests/test_q4k_dot tests/test_mxfp4_dot tests/test_mxfp4_metal tests/test_metal_session_batch tests/test_metal_moe_prefill tests/test_qwen4_moe_mm_specialize tests/test_qwen4_conv_parallel tests/test_q8_prefill_variants tests/test_metal_dense_mpp tests/test_glm53_kda tests/test_glm53_vision_engine tests/test_glm53_vision_prompt tests/test_deepseek4_vision_image tests/test_prompt_prefix tests/test_sampling tests/*.o *.o models/*/*.o core/*.o
 	rm -f tests/test_image_decode
 	rm -f tests/test_qwen4_kernels tests/test_qwen4_vision tests/test_qwen4_prefill
 	rm -f tests/test_carbon_roofline_kernels tests/test_mistral5_kernels

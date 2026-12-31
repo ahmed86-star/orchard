@@ -1,11 +1,11 @@
 # Security
 
 What this software trusts, and what it does not. Read this before pointing a
-Jucee machine at a network you did not set up yourself.
+Orchard machine at a network you did not set up yourself.
 
 ## The short version
 
-A Mac in **no cluster** trusts its network, as Jucee always has: anything that
+A Mac in **no cluster** trusts its network, as Orchard always has: anything that
 can reach its supervisor's port can read what the machine reports and act on it.
 That is the trade for a single Mac at home.
 
@@ -21,12 +21,12 @@ The builds it installs and the links between its engines are held to the same ke
 Its own window and scripts reach it over loopback and are never asked.
 
 Everything is plain HTTP on the LAN. On a network that is not yours (a café, a
-shared building, the internet), run Jucee in a cluster or not at all, and see
+shared building, the internet), run Orchard in a cluster or not at all, and see
 "What the key does not do" below.
 
 ## What a machine on the network can do
 
-The supervisor listens on one port (the machine's, in `~/.jucee/port`: 47291 for a new install; the app
+The supervisor listens on one port (the machine's, in `~/.orchard/port`: 47300 for a new install; the app
 passes `--host 0.0.0.0`, so it answers on every interface). The engines listen on
 loopback, and the supervisor is their only door.
 
@@ -50,7 +50,7 @@ as a separate `argv` word.
 
 ## The app update
 
-A Mac running the Jucee app compares its build with every machine it sees and, when
+A Mac running the Orchard app compares its build with every machine it sees and, when
 one is newer, stages that machine's app; once nothing is loaded, the app quits and a
 LaunchAgent installs the staged build, keeps the old one, and puts it back if the new
 one does not answer ([`docs/APP_BUNDLE.md`](docs/APP_BUNDLE.md)). In a cluster a
@@ -65,14 +65,14 @@ on a network with a hostile machine, keep it out of reach or put it in a cluster
 
 The setup wizard answers only this machine's own window (loopback). It shows the
 other Mac's SSH host key before anything is typed, pins the one shown in
-`~/.jucee/known_hosts` and checks it strictly after, and refuses an add that names
+`~/.orchard/known_hosts` and checks it strictly after, and refuses an add that names
 another. The login's password is typed once: ssh takes it through an askpass that
 asks this supervisor over loopback with a one-time token, the Thunderbolt setup
 takes it on `sudo -S`'s input, and the cluster key goes there on ssh's input -- so
 neither the password nor the key is on any command line or in any log, and the
 password lives in memory for that add only ([`docs/CLUSTER.md`](docs/CLUSTER.md)).
 
-A Mac with Jucee open and no Remote Login joins by a code instead: the two machines
+A Mac with Orchard open and no Remote Login joins by a code instead: the two machines
 agree a secret by ECDH, the adder having committed to its key before it saw the
 other's; both windows show the same six digits; and only after the person presses
 `Add` does the key cross, once, sealed to that secret. A machine in the middle makes
@@ -89,7 +89,7 @@ read, and neither writes it to a log
 
 When the account holds no key, a Mac makes one only when a Mac on the network
 proves it is on the same account: each Mac shows an HMAC of its own node id,
-keyed with the account's user record name in Jucee's iCloud container, and the
+keyed with the account's user record name in Orchard's iCloud container, and the
 app counts a Mac only when that proof is the one its own record name makes for
 that node id, and never counts one shown under its own node id. The record name
 is not shown or logged. To anyone without it the

@@ -1,6 +1,6 @@
 # Models and Vision
 
-Shipped model catalog for `engine/download_model.sh` (run `engine/download_model.sh --list-tsv` for authoritative file sizes and repos, `--check` to verify prerequisites; `scripts/repo-lint.py` enforces target parity here and in `SUPPORT_MATRIX.md`). Shipped drafter defaults live in `supervisor/defaults.tsv`.
+Shipped model catalog for `engine/download_model.sh` (run `engine/download_model.sh --list-tsv` for authoritative file sizes and repos, `--check` to verify prerequisites; `scripts/repo-lint.py` enforces target parity here and in `SUPPORT_MATRIX.md`). Shipped drafter defaults live in `engine/supervisor/defaults.tsv`.
 
 ## Release Targets (`engine/download_model.sh --list-tsv`)
 

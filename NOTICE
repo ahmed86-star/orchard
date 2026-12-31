@@ -1,3 +1,20 @@
+Orchard
+Copyright 2026 The Orchard contributors
+https://github.com/ahmed86-star/orchard
+
+Orchard is a modified fork of Jucee by Bitnaut, LLC
+(https://github.com/bitnautlabs/jucee). Files were renamed, moved and changed
+from the original. Orchard is not affiliated with or endorsed by Bitnaut, LLC.
+
+Jucee's engine was itself forked from DwarfStar (the ds4 project by Salvatore
+Sanfilippo and contributors), which builds on llama.cpp and GGML.
+
+Orchard is licensed under the Apache License, Version 2.0 (LICENSE). The engine
+in engine/ keeps its own MIT terms and copyright holders in engine/LICENSE.
+Third-party code and its licenses are listed in THIRD_PARTY_NOTICES.md.
+
+The original Jucee NOTICE follows, as the Apache License requires.
+----------------------------------------------------------------------
 Jucee
 Copyright 2026 Bitnaut, LLC
 https://github.com/bitnautlabs/jucee

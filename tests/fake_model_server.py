@@ -134,7 +134,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.flush()
 
     def _score_engine(self, request):
-        say = lambda line: (sys.stderr.write("jucee-engine: " + line + "\n"), sys.stderr.flush())
+        say = lambda line: (sys.stderr.write("orchard-engine: " + line + "\n"), sys.stderr.flush())
         refuse = os.environ.get("FAKE_SCORE_REFUSE_FILE")
         if refuse and os.path.exists(refuse):
             self._send(500, {"error": {"message": "fake engine: logits unavailable at continuation token 0"}})
@@ -252,7 +252,7 @@ class Handler(BaseHTTPRequestHandler):
                 status_frame({"v": 1, "t": "sessionTurns", "why": "the family has no native session batch"})
             tokens = count if ok else 0
             if not os.environ.get("DS4_STATUS_FD"):
-                sys.stderr.write("jucee-engine: decode batch count=%d slots=%s rows=%d drafted=%d tokens=%d "
+                sys.stderr.write("orchard-engine: decode batch count=%d slots=%s rows=%d drafted=%d tokens=%d "
                                  "elapsed=1.000 ms status=%s native_rows=%d\n"
                                  % (count, ",".join(str(i) for i in range(count)), rows, count - rows,
                                     tokens, "ok" if ok else "error", native_rows))
@@ -294,7 +294,7 @@ class Handler(BaseHTTPRequestHandler):
                                 ("t/s", "per second"), ("=", " "), ("avg", "mean")):
                 line = line.replace(word, other)
             return "the engine says " + line
-        say = lambda line: (sys.stderr.write("jucee-engine: req=%d %s\n" % (rid, human(line))), sys.stderr.flush())
+        say = lambda line: (sys.stderr.write("orchard-engine: req=%d %s\n" % (rid, human(line))), sys.stderr.flush())
         if os.environ.get("FAKE_PROMPTS_LOG"):
             with open(os.environ["FAKE_PROMPTS_LOG"], "a") as f:
                 f.write(jd({"head": text.split("\n", 1)[0], "promptCache": request.get("prompt_cache"), "chars": len(text),
@@ -463,9 +463,9 @@ def main():
     sys.stderr.flush()
     persist = float(os.environ.get("FAKE_TERM_PERSIST_SECONDS", "0") or 0)
     words = os.environ.get("FAKE_LOG_WORDS", "")
-    persist_line = ("jucee-engine: putting the cache away, slot=0, 9000 tokens\n"
+    persist_line = ("orchard-engine: putting the cache away, slot=0, 9000 tokens\n"
                     if words == "other"
-                    else "jucee-engine: persisting resident KV cache before shutdown slot=0 tokens=9000\n")
+                    else "orchard-engine: persisting resident KV cache before shutdown slot=0 tokens=9000\n")
     shutdown_line = ("fake-child: done\n" if words == "other"
                      else "fake-child: shutting down\n")
     def on_term(signum, frame):

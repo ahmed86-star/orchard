@@ -2284,7 +2284,7 @@ static cli_config parse_options(int argc, char **argv) {
         } else if (!strcmp(arg, "--warm-weights")) {
             c.engine.warm_weights = true;
         } else if (!strcmp(arg, "--server")) {
-            fprintf(stderr, "ds4: use jucee-engine for the HTTP server\n");
+            fprintf(stderr, "ds4: use orchard-engine for the HTTP server\n");
             exit(2);
         } else {
             printf("{\"v\":1,\"t\":\"refused_option\",\"option\":\"%s\"}\n", arg);

@@ -45,7 +45,7 @@ grading type and, where needed, a small list of equivalent surface forms. The
 
 Apache-2.0 terms for redistributed benchmark material are included in
 [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt). DwarfStar's own source
-remains under its MIT license ([`LICENSE`](LICENSE)); the surrounding Jucee
+remains under its MIT license ([`LICENSE`](LICENSE)); the surrounding Orchard
 repository is Apache-2.0.
 
 ## Core suite

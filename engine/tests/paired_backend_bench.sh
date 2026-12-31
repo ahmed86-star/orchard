@@ -13,7 +13,7 @@ mkdir -p "$OUT"
 [ -f "$MODEL_NATIVE" ] || { echo "missing draft GGUF $MODEL_NATIVE"; exit 1; }
 [ -d "$MODEL_MLX" ] || { echo "missing oracle model $MODEL_MLX"; exit 1; }
 
-BUSY=$(pgrep -fl "jucee-engine|ds4-agent|qwen_native_quality|sp_scorer" \
+BUSY=$(pgrep -fl "orchard-engine|ds4-agent|qwen_native_quality|sp_scorer" \
        | grep -v "supervisor" || true)
 if [ -n "$BUSY" ]; then
   echo "another inference process is running - sequential GPU policy, refusing:"

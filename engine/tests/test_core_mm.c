@@ -1235,9 +1235,9 @@ static void core_tune_cross_family_case(void) {
     const ds4_gpu_core_tune_shape fam_b[] = { { T_Q8_0, 2048, 1024 } };
     ds4_gpu_core_tune_measure(fam_a, 1);
     char ini[1024], lock[1088], jdir[1024];
-    snprintf(ini, sizeof(ini), "%s/.jucee/kernel-tune.ini", dir);
+    snprintf(ini, sizeof(ini), "%s/.orchard/kernel-tune.ini", dir);
     snprintf(lock, sizeof(lock), "%s.lock", ini);
-    snprintf(jdir, sizeof(jdir), "%s/.jucee", dir);
+    snprintf(jdir, sizeof(jdir), "%s/.orchard", dir);
     if (!file_contains(ini, "[gpu]") || !file_contains(ini, "[mm q4_K 2048x1024 rows 512]")) {
         printf("FAIL core tune cross-family: family A shape missing after first load\n");
         g_failures++;

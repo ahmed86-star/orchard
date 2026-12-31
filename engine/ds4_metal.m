@@ -2193,7 +2193,7 @@ static void ds4_gpu_activity_assertion_begin(void) {
                 NSActivityUserInitiated | NSActivityLatencyCritical;
             g_gpu_activity_token =
                 [[NSProcessInfo processInfo] beginActivityWithOptions:opts
-                                                               reason:@"Jucee Metal GPU inference"];
+                                                               reason:@"Orchard Metal GPU inference"];
         }
         if (g_gpu_activity_token) {
             __atomic_store_n(&g_gpu_activity_held, 1, __ATOMIC_RELEASE);

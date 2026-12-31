@@ -644,7 +644,7 @@ def hf_fetch(repo: str, revision: str, name: str, dest: Path) -> Path:
     url = f"https://huggingface.co/{repo}/resolve/{revision}/{name}"
     part = dest.with_name(dest.name + ".part")
     pos = part.stat().st_size if part.exists() else 0
-    headers = {"User-Agent": "jucee-mistral5-convert"}
+    headers = {"User-Agent": "orchard-mistral5-convert"}
     token = os.environ.get("HF_TOKEN")
     if token:
         headers["Authorization"] = f"Bearer {token}"
@@ -843,7 +843,7 @@ def run_selftest() -> None:
     assert err < 0.06, err
 
 
-    nano = Path(os.path.expanduser("~/jucee-work/sessions/mistral5-m1/data"))
+    nano = Path(os.path.expanduser("~/orchard-work/sessions/mistral5-m1/data"))
     if (nano / "nano-params.json").exists():
         p = json.loads((nano / "nano-params.json").read_bytes())
         tk = json.loads((nano / "nano-tekken.json").read_bytes())

@@ -11,7 +11,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 SCRIPTS_DIR = REPO / "scripts"
-CLIENTS_DIR = REPO / "clients"
+CLIENTS_DIR = REPO / "app" / "clients"
 for p in (str(SCRIPTS_DIR), str(CLIENTS_DIR)):
     if p not in sys.path:
         sys.path.insert(0, p)
@@ -270,7 +270,7 @@ class LongPathGateHarnessTests(PatchMixin, unittest.TestCase):
         for msg in (
             "Pipeline couldn't fit this model across these Macs. Try a different set of Macs.",
             "Mac Studio is already running another model. Stop it first to use this Mac.",
-            "This Jucee is answering as many requests as it can hold.",
+            "This Orchard is answering as many requests as it can hold.",
             "Splits 45 layers into 3 stages (10 / 20 / 15), each stage sized to what its machine can hold.",
         ):
             self.assertFalse(self.lpg.memory_refusal_text(msg), msg)
@@ -287,7 +287,7 @@ class LongPathGateHarnessTests(PatchMixin, unittest.TestCase):
             "ergo",
             "pipeline",
             no_draft,
-            ["jucee-engine", "--layers", "0:43"],
+            ["orchard-engine", "--layers", "0:43"],
         )
         self.assertEqual(len(res_fails), 1)
         self.assertIn("--dspark", res_fails[0])
@@ -300,7 +300,7 @@ class LongPathGateHarnessTests(PatchMixin, unittest.TestCase):
             "ergo",
             "pipeline",
             no_draft,
-            ["jucee-engine", "--layers", "0:62", "--ssd-streaming"],
+            ["orchard-engine", "--layers", "0:62", "--ssd-streaming"],
             streamed=True,
         )
         self.assertEqual(streamed_fails, [], out)
@@ -314,7 +314,7 @@ class LongPathGateHarnessTests(PatchMixin, unittest.TestCase):
             "ergo",
             "pipeline",
             no_draft,
-            ["jucee-engine", "--layers", "0:62", "--ssd-streaming", "--dspark"],
+            ["orchard-engine", "--layers", "0:62", "--ssd-streaming", "--dspark"],
             streamed=True,
         )
         self.assertEqual(len(enabled_but_zero), 1)
@@ -327,7 +327,7 @@ class LongPathGateHarnessTests(PatchMixin, unittest.TestCase):
             "glm-dsa",
             "pipeline",
             with_draft,
-            ["jucee-engine", "--ssd-streaming"],
+            ["orchard-engine", "--ssd-streaming"],
             streamed=True,
         )
         self.assertEqual(len(unwanted), 1)
@@ -365,7 +365,7 @@ class LongPathGateHarnessTests(PatchMixin, unittest.TestCase):
         self.patch(self.lpg, "pipeline_launch", lambda mid: (("lead", "0:62 | 63:output", True), None))
         self.patch(self.lpg, "log_text", lambda host: "")
         self.patch(self.lpg, "arch_of", lambda host, mid: "ergo")
-        self.patch(self.lpg, "last_launch", lambda host: ["jucee-engine", "--layers", "0:62", "--ssd-streaming"])
+        self.patch(self.lpg, "last_launch", lambda host: ["orchard-engine", "--layers", "0:62", "--ssd-streaming"])
         self.patch(self.lpg, "stop", lambda hosts, mid: None)
         self.patch(
             self.lpg,
@@ -504,7 +504,7 @@ class LongPathGateHarnessTests(PatchMixin, unittest.TestCase):
                     return 409, {"error": {"code": "launch_refused", "message": "Tensor needs 239.6 GiB on Mac Studio. Mac Studio can hold 236.9 GiB."}}
                 return 202, {"ok": True}
             if path == "/instance":
-                return 200, {"state": "ready", "modelId": "ergo-q2", "lastLaunch": ["jucee-engine", "--dspark"]}
+                return 200, {"state": "ready", "modelId": "ergo-q2", "lastLaunch": ["orchard-engine", "--dspark"]}
             if path == "/logs":
                 return 200, {"text": ""}
             return 200, {}
@@ -1022,13 +1022,13 @@ class QualityGateAndJwArmsTests(PatchMixin, unittest.TestCase):
 
     def _make_ergo_repo(self):
         repo = Path(self.tmp.name) / "repo"
-        (repo / "bench" / "data").mkdir(parents=True)
+        (repo / "app" / "bench" / "data").mkdir(parents=True)
         (repo / "engine" / "models" / "ergo").mkdir(parents=True)
         git_run(repo, "init", "-q", "-b", "main")
-        (repo / "bench" / "sets.tsv").write_text(
+        (repo / "app" / "bench" / "sets.tsv").write_text(
             "ergo-official\tErgo official\tscore\t2\tdata/score-ergo-official.jsonl\tergo\t100\n"
         )
-        (repo / "bench" / "data" / "score-ergo-official.jsonl").write_text(
+        (repo / "app" / "bench" / "data" / "score-ergo-official.jsonl").write_text(
             json.dumps({"id": "c1", "prompt": "p1", "continuation": "k1"}) + "\n"
             + json.dumps({"id": "c2", "prompt": "p2", "continuation": "k2"}) + "\n"
         )
@@ -1046,7 +1046,7 @@ class QualityGateAndJwArmsTests(PatchMixin, unittest.TestCase):
     def _ergo_detail(self, bid, build, *, dspark_on=True):
         started = 1795255200 if dspark_on else 1795255300
         lead_argv = [
-            "jucee-engine", "--model", "/models/Ergo-Q2.gguf", "--ctx", "131072",
+            "orchard-engine", "--model", "/models/Ergo-Q2.gguf", "--ctx", "131072",
             "--port", "62000", "--role", "coordinator", "--tensor-parallel",
             "--tp-workers", "2", "--tp-expert-shares", "174,82",
             "--listen", "0.0.0.0", "9911", "--transport", "auto",
@@ -1090,7 +1090,7 @@ class QualityGateAndJwArmsTests(PatchMixin, unittest.TestCase):
                 "ranOnNode": "studio-node",
                 "promptScheme": "exact",
                 "performance": [],
-                "builds": [f"jucee-supervisor-{build[:9]}", f"jucee-supervisor-{build[:9]}"],
+                "builds": [f"orchard-supervisor-{build[:9]}", f"orchard-supervisor-{build[:9]}"],
                 "intelligence": [
                     {"set": "ergo-official", "label": "Ergo official", "kind": "score",
                      "asked": 2, "of": 2, "tokens": 4, "meanNll": 1.0, "standardError": 0.0}
@@ -1125,7 +1125,7 @@ class QualityGateAndJwArmsTests(PatchMixin, unittest.TestCase):
                     "leads": True,
                     "node": {"nodeId": "studio-node"},
                     "tp": {"enabled": True, "failed": False},
-                    "build": {"git": f"jucee-supervisor-{build[:9]}", "app": build[:9]},
+                    "build": {"git": f"orchard-supervisor-{build[:9]}", "app": build[:9]},
                     "instance": {
                         "benchmark": bid,
                         "modelId": "ergo-q2",
@@ -1150,7 +1150,7 @@ class QualityGateAndJwArmsTests(PatchMixin, unittest.TestCase):
                     "leads": False,
                     "node": {"nodeId": "mbp-node"},
                     "tp": {"enabled": True, "failed": False},
-                    "build": {"git": f"jucee-supervisor-{build[:9]}", "app": build[:9]},
+                    "build": {"git": f"orchard-supervisor-{build[:9]}", "app": build[:9]},
                     "instance": {
                         "benchmark": bid,
                         "modelId": "ergo-q2",
@@ -1291,9 +1291,9 @@ class QualityGateAndJwArmsTests(PatchMixin, unittest.TestCase):
                 body,
                 set(),
                 "a" * 40,
-                {"git": "jucee-supervisor-" + "a" * 9, "app": "a" * 9},
+                {"git": "orchard-supervisor-" + "a" * 9, "app": "a" * 9},
                 allow_pair=True,
-                all_builds=[{"git": "jucee-supervisor-" + "a" * 9, "app": "a" * 9}] * 2,
+                all_builds=[{"git": "orchard-supervisor-" + "a" * 9, "app": "a" * 9}] * 2,
             )
         )
         non_drafter_arm = dict(loaded[0], settings={"ergo-q2": {"warmWeights": False}})
@@ -1303,9 +1303,9 @@ class QualityGateAndJwArmsTests(PatchMixin, unittest.TestCase):
                 body,
                 set(),
                 "a" * 40,
-                {"git": "jucee-supervisor-" + "a" * 9, "app": "a" * 9},
+                {"git": "orchard-supervisor-" + "a" * 9, "app": "a" * 9},
                 allow_pair=True,
-                all_builds=[{"git": "jucee-supervisor-" + "a" * 9, "app": "a" * 9}] * 2,
+                all_builds=[{"git": "orchard-supervisor-" + "a" * 9, "app": "a" * 9}] * 2,
             )
         )
 
@@ -1318,7 +1318,7 @@ class QualityGateAndJwArmsTests(PatchMixin, unittest.TestCase):
                 def fake_call(host, path, payload=None, method=None, timeout=60, tries=1, headers=None):
                     if path == "/supervisor":
                         guard = "aggressive" if host == "studio-host" or engine_state["mbp-host"]["memoryGuardAggressive"] == "true" else "balanced"
-                        return 200, {"nodeId": "studio-node" if host == "studio-host" else "mbp-node", "build": {"git": "jucee-supervisor-aaaaaaaaa", "app": "aaaaaaaaa"}, "host": {"memoryGuard": guard}}
+                        return 200, {"nodeId": "studio-node" if host == "studio-host" else "mbp-node", "build": {"git": "orchard-supervisor-aaaaaaaaa", "app": "aaaaaaaaa"}, "host": {"memoryGuard": guard}}
                     if path == "/engine":
                         if payload is None:
                             return 200, dict(engine_state[host])
@@ -1389,7 +1389,7 @@ class QualityGateAndJwArmsTests(PatchMixin, unittest.TestCase):
 
                 def fake_call(host, path, payload=None, method=None, timeout=60, tries=1, headers=None):
                     if path == "/supervisor":
-                        return 200, {"nodeId": "studio-node" if host == "studio-host" else "mbp-node", "build": {"git": "jucee-supervisor-aaaaaaaaa", "app": "aaaaaaaaa"}, "host": {"memoryGuard": "aggressive"}}
+                        return 200, {"nodeId": "studio-node" if host == "studio-host" else "mbp-node", "build": {"git": "orchard-supervisor-aaaaaaaaa", "app": "aaaaaaaaa"}, "host": {"memoryGuard": "aggressive"}}
                     if path == "/engine":
                         if payload is None:
                             return 200, dict(engine_state[host])
@@ -1442,14 +1442,14 @@ class SpeedGateMemoryGuardTests(PatchMixin, unittest.TestCase):
 
     def _make_git_repo(self):
         repo = Path(self.tmp.name) / "repo"
-        (repo / "supervisor").mkdir(parents=True)
+        (repo / "engine" / "supervisor").mkdir(parents=True)
         git_run(repo, "init", "-q", "-b", "main")
-        (repo / "supervisor" / "launch.c").write_text("int v = 1;\n")
+        (repo / "engine" / "supervisor" / "launch.c").write_text("int v = 1;\n")
         git_run(repo, "add", ".")
         git_run(repo, "commit", "-qm", "base")
         base = git_run(repo, "rev-parse", "main")
         git_run(repo, "checkout", "-qb", "candidate")
-        (repo / "supervisor" / "launch.c").write_text("int v = 2;\n")
+        (repo / "engine" / "supervisor" / "launch.c").write_text("int v = 2;\n")
         git_run(repo, "add", ".")
         git_run(repo, "commit", "-qm", "cand")
         cand = git_run(repo, "rev-parse", "HEAD")
@@ -1534,7 +1534,7 @@ class SpeedGateMemoryGuardTests(PatchMixin, unittest.TestCase):
         cli_order = ["glm-5.3", "qwen38-q4k", "ds41f-q2", "hy4", "muse-spark-iq2xxs"]
         expected_desc = ["muse-spark-iq2xxs", "glm-5.3", "ds41f-q2", "qwen38-q4k", "hy4"]
 
-        ordered_shared, moved_shared = self.sg.order_models(cli_order, entries.get, ["supervisor/launch.c"])
+        ordered_shared, moved_shared = self.sg.order_models(cli_order, entries.get, ["engine/supervisor/launch.c"])
         self.assertEqual(ordered_shared, expected_desc)
         self.assertEqual(moved_shared, [])
 
@@ -1569,7 +1569,7 @@ class SpeedGateMemoryGuardTests(PatchMixin, unittest.TestCase):
         )
         self.patch(self.gr, "builds_of", lambda c, hs: {"Studio": "abc123456"})
         self.patch(self.gr, "passed_before", lambda *a: None)
-        self.patch(self.gr, "change_of", lambda repo: (["supervisor/launch.c"], "branch"))
+        self.patch(self.gr, "change_of", lambda repo: (["engine/supervisor/launch.c"], "branch"))
         self.patch(self.sg, "entry_state", lambda h, m: (False, ""))
         self.patch(self.sg, "put_back", lambda h, m, w: True)
 
@@ -2090,13 +2090,13 @@ class GateReachNonEngineTests(unittest.TestCase):
             "engine/.gitignore",
             "engine/.gitattributes",
             "engine/models/muse/README.md",
-            "supervisor/catalog_meta.c",
+            "engine/supervisor/catalog_meta.c",
         ]
         for path in non_engine:
             for gate in ("long-path", "speed"):
                 for family in (None, "muse", "dsv41", "ergo"):
                     self.assertFalse(self.gr.reaches(path, family, gate), (path, family, gate))
-        self.assertTrue(self.gr.reaches_console_ui("supervisor/catalog_meta.c"))
+        self.assertTrue(self.gr.reaches_console_ui("engine/supervisor/catalog_meta.c"))
         self.assertEqual(self.gr.direct_families(["engine/models/muse/README.md"]), set())
         self.assertEqual(
             self.gr.direct_families(["engine/models/muse/ds4_muse.c", "engine/models/ergo/README.md"]),
@@ -2110,7 +2110,7 @@ class GateReachNonEngineTests(unittest.TestCase):
             self.assertTrue(self.gr.reaches("engine/models/muse/ds4_muse.c", "muse", gate))
             self.assertFalse(self.gr.reaches("engine/models/muse/ds4_muse.c", "ergo", gate))
             self.assertTrue(self.gr.reaches("engine/ds4.c", "ergo", gate))
-            self.assertTrue(self.gr.reaches("supervisor/settings.c", "ergo", gate))
+            self.assertTrue(self.gr.reaches("engine/supervisor/settings.c", "ergo", gate))
 
 
 class GatePreGpuStartStallDiagnosticTests(PatchMixin, unittest.TestCase):
@@ -2128,12 +2128,12 @@ class GatePreGpuStartStallDiagnosticTests(PatchMixin, unittest.TestCase):
 
     def test_pre_gpu_start_stalls_parser_filters_threshold_and_prior_work(self):
         lines = [
-            "14:28:01 jucee-supervisor: ds4: waited 1475.2 ms on 'unlabelled' (command batch): GPU +1400.0 .. +1475.0 ms from the wait's start; before it this process ran nothing",
-            "14:28:15 jucee-supervisor: ds4: waited 6380.4 ms on 'unlabelled' (command batch): GPU +6300.0 .. +6380.2 ms from the wait's start; before it this process ran nothing",
-            "14:28:20 jucee-supervisor: ds4: waited 340.0 ms on 'unlabelled' (command batch): GPU +250.0 .. +339.8 ms from the wait's start; before it this process ran nothing",
-            "14:28:22 jucee-supervisor: ds4: waited 850.0 ms on 'unlabelled' (command batch): GPU +700.0 .. +849.9 ms from the wait's start; before it this process ran prefill +0.0 .. +699.5",
-            "14:28:23 jucee-supervisor: ds4: waited 920.0 ms on 'unlabelled' (command batch): GPU +750.0 .. +919.5 ms from the wait's start; before it this process ran queue keep-warm +0.1 .. +0.2; prefill +10.0 .. +700.0",
-            "14:28:25 jucee-supervisor: ds4: waited 410.0 ms on 'unlabelled' (command batch): GPU -12.0 .. +409.5 ms from the wait's start; before it this process ran nothing",
+            "14:28:01 orchard-supervisor: ds4: waited 1475.2 ms on 'unlabelled' (command batch): GPU +1400.0 .. +1475.0 ms from the wait's start; before it this process ran nothing",
+            "14:28:15 orchard-supervisor: ds4: waited 6380.4 ms on 'unlabelled' (command batch): GPU +6300.0 .. +6380.2 ms from the wait's start; before it this process ran nothing",
+            "14:28:20 orchard-supervisor: ds4: waited 340.0 ms on 'unlabelled' (command batch): GPU +250.0 .. +339.8 ms from the wait's start; before it this process ran nothing",
+            "14:28:22 orchard-supervisor: ds4: waited 850.0 ms on 'unlabelled' (command batch): GPU +700.0 .. +849.9 ms from the wait's start; before it this process ran prefill +0.0 .. +699.5",
+            "14:28:23 orchard-supervisor: ds4: waited 920.0 ms on 'unlabelled' (command batch): GPU +750.0 .. +919.5 ms from the wait's start; before it this process ran queue keep-warm +0.1 .. +0.2; prefill +10.0 .. +700.0",
+            "14:28:25 orchard-supervisor: ds4: waited 410.0 ms on 'unlabelled' (command batch): GPU -12.0 .. +409.5 ms from the wait's start; before it this process ran nothing",
         ]
         stats = self.gr.pre_gpu_start_stalls(lines)
         self.assertEqual(stats["count"], 2)
@@ -2147,7 +2147,7 @@ class GatePreGpuStartStallDiagnosticTests(PatchMixin, unittest.TestCase):
         self.assertEqual(self.gr.format_pre_gpu_start_stalls({"count": 0, "total_s": 0.0, "max_ms": 0.0}, "studio"), "")
 
         kw_lines = list(lines) + [
-            "08:45:22 jucee-supervisor: ds4: waited 2394.5 ms on 'unlabelled' (command batch): GPU +2040.0 .. +2394.4 ms from the wait's start; before it this process ran queue keep-warm +2034.8 .. +2034.8",
+            "08:45:22 orchard-supervisor: ds4: waited 2394.5 ms on 'unlabelled' (command batch): GPU +2040.0 .. +2394.4 ms from the wait's start; before it this process ran queue keep-warm +2034.8 .. +2034.8",
         ]
         kw_stats = self.gr.pre_gpu_start_stalls(kw_lines)
         self.assertEqual(kw_stats["count"], 3)
@@ -2168,12 +2168,12 @@ class GatePreGpuStartStallDiagnosticTests(PatchMixin, unittest.TestCase):
         ]
         store_path.write_text(json.dumps({mid: {"history": hist, "previous": hist[-1], "kvMemCache": ""}}))
         stale_line = (
-            "13:00:00 jucee-supervisor: ds4: waited 4000.0 ms on 'unlabelled' (command batch): "
+            "13:00:00 orchard-supervisor: ds4: waited 4000.0 ms on 'unlabelled' (command batch): "
             "GPU +3900.0 .. +3999.0 ms from the wait's start; before it this process ran nothing"
         )
         new_lines = [
-            "14:28:01 jucee-supervisor: ds4: waited 1475.2 ms on 'unlabelled' (command batch): GPU +1400.0 .. +1475.0 ms from the wait's start; before it this process ran nothing",
-            "14:28:15 jucee-supervisor: ds4: waited 6380.4 ms on 'unlabelled' (command batch): GPU +6300.0 .. +6380.2 ms from the wait's start; before it this process ran nothing",
+            "14:28:01 orchard-supervisor: ds4: waited 1475.2 ms on 'unlabelled' (command batch): GPU +1400.0 .. +1475.0 ms from the wait's start; before it this process ran nothing",
+            "14:28:15 orchard-supervisor: ds4: waited 6380.4 ms on 'unlabelled' (command batch): GPU +6300.0 .. +6380.2 ms from the wait's start; before it this process ran nothing",
         ]
 
         for with_stalls in (True, False):
@@ -2500,12 +2500,12 @@ class TestWorkerSliceAutoCleanup(PatchMixin, unittest.TestCase):
             return 200, {}
 
         self.patch(self.lpg, "call", fake_call)
-        os.environ["JUCEE_KEEP_WORKER_SLICES"] = "1"
+        os.environ["ORCHARD_KEEP_WORKER_SLICES"] = "1"
         try:
             self.assertEqual(self.lpg.cleanup_worker_slices("studio", ["mbp"], {"ds41f-q2", "qwen38-q4k", "split-only"}), 0)
             self.assertEqual(deleted, [])
         finally:
-            os.environ.pop("JUCEE_KEEP_WORKER_SLICES", None)
+            os.environ.pop("ORCHARD_KEEP_WORKER_SLICES", None)
 
         buf = io.StringIO()
         with redirect_stdout(buf):

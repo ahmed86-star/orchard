@@ -405,14 +405,14 @@ def write_tensor_to_shard(fp, data_start: int, t: dict, st_path: Path, infos: di
         raise ValueError(f"{t['name']}: wrote {written} != {t['nbytes']}")
 
 
-def read_jucee_write_token() -> str:
+def read_orchard_write_token() -> str:
     st = Path("~/.cache/huggingface/stored_tokens").expanduser()
     for line in st.read_text().splitlines():
         if "=" in line:
             k, v = line.split("=", 1)
             if k.strip() == "hf_token":
                 return v.strip()
-    raise RuntimeError("jucee write token (hf_token) not found in ~/.cache/huggingface/stored_tokens")
+    raise RuntimeError("orchard write token (hf_token) not found in ~/.cache/huggingface/stored_tokens")
 
 
 def upload_shard(api, local_path: Path, remote_name: str, expected_size: int):
@@ -552,7 +552,7 @@ def run_convert(args):
     if args.plan:
         return
 
-    api = HfApi(token=read_jucee_write_token()) if args.upload else None
+    api = HfApi(token=read_orchard_write_token()) if args.upload else None
     state = json.loads(progress_path.read_text()) if progress_path.exists() else {"done_st": [], "uploaded": []}
     done_st = set(state["done_st"])
     uploaded = set(state["uploaded"])

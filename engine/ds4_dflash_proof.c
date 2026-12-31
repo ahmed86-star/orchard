@@ -41,7 +41,7 @@ static size_t hex_prefix(const char *s) {
 }
 
 static const char *private_run_root(const char *path, const char *id) {
-    static const char base[] = "/.jucee/restore-check/";
+    static const char base[] = "/.orchard/restore-check/";
     static const char generations[] = "/generations/";
     const size_t tail = sizeof(base) - 1 + PROOF_ID_BYTES + sizeof(generations) - 1 +
                         PROOF_ID_BYTES + 1 + PROOF_ID_BYTES;
@@ -56,7 +56,7 @@ static const char *private_run_root(const char *path, const char *id) {
         hex_prefix(check) != PROOF_ID_BYTES || memcmp(generation, id, PROOF_ID_BYTES) ||
         generation[PROOF_ID_BYTES] != '/' || strcmp(generation + PROOF_ID_BYTES + 1, id))
         return NULL;
-    return base_start + sizeof("/.jucee/") - 1;
+    return base_start + sizeof("/.orchard/") - 1;
 }
 
 static int open_private_run(const char *path, const char *id) {

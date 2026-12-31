@@ -262,7 +262,7 @@ Targets:
        Muse Spark Open 816B-A42B, ggml-org's Q8_0 as published, about 814 GiB
        on disk: ten shards kept as a split in their own folder, with Unsloth's
        importance matrix (0.74 GiB) beside them. Not a model to run here; the
-       source recipes/muse-spark-q2k-q4k.sh reads in place to write the
+       source engine/recipes/muse-spark-q2k-q4k.sh reads in place to write the
        house's 2- and 4-bit files.
 
   muse-spark-vision
@@ -353,7 +353,7 @@ GLM 5.2 are parked (their files run, and these targets still download by hand):
 
     ds4f-dspark
          Optional DSpark speculative decoding support GGUF for Flash 0731, about
-         5.6 GiB. Enable it with --dspark and --mtp-model when running ds4 or jucee-engine.
+         5.6 GiB. Enable it with --dspark and --mtp-model when running ds4 or orchard-engine.
 
     ds4f-vision-q2
          DeepSeek V4 Flash Vision Experimental with 2-bit routed experts, about
@@ -446,7 +446,7 @@ Environment:
   DS4_CURL_CMD   The curl binary to run when hf is absent or resuming a .part file.
                  Default: curl on PATH or /usr/bin/curl.
   DS4_JOINER     The native GGUF shard joiner binary to run for split models.
-                 Default: ./jucee-gguf-join beside this script (falling back to
+                 Default: ./orchard-gguf-join beside this script (falling back to
                  Python gguf_join_split.py when absent).
 
 After main-model downloads the script updates:
@@ -454,7 +454,7 @@ After main-model downloads the script updates:
 
 Then the default commands work:
   ./ds4 -p "Hello"
-  ./jucee-engine --ctx 100000
+  ./orchard-engine --ctx 100000
 
 Qwen3.8 includes its n-grams and MTP; add --mtp to enable speculation:
   ./ds4 --mtp
@@ -971,7 +971,7 @@ find_joiner() {
         fi
         return 1
     fi
-    for cand in "$ROOT/jucee-gguf-join" "$ROOT/gguf-tools/jucee-gguf-join" "$ROOT/ds4-gguf-join" "$ROOT/gguf-tools/ds4-gguf-join"; do
+    for cand in "$ROOT/orchard-gguf-join" "$ROOT/gguf-tools/orchard-gguf-join" "$ROOT/ds4-gguf-join" "$ROOT/gguf-tools/ds4-gguf-join"; do
         if [ -x "$cand" ]; then
             printf '%s\n' "$cand"
             return 0
@@ -983,7 +983,7 @@ find_joiner() {
 joiner_setting_refused() {
     [ -n "${DS4_JOINER:-}" ] || return 1
     [ -f "$DS4_JOINER" ] && [ -x "$DS4_JOINER" ] && return 1
-    printf 'DS4_JOINER names %s, which is not an executable file; point it at jucee-gguf-join or unset it.\n' "$DS4_JOINER"
+    printf 'DS4_JOINER names %s, which is not an executable file; point it at orchard-gguf-join or unset it.\n' "$DS4_JOINER"
 }
 
 cannot_fetch() {
@@ -1014,7 +1014,7 @@ check_joined() {
         py_joiner=$(python_that_imports sys 2>/dev/null || true)
     fi
     if [ -z "$native_joiner" ] && [ -z "$py_joiner" ]; then
-        cannot_fetch "Joining the shards of $3 needs jucee-gguf-join or Python 3."
+        cannot_fetch "Joining the shards of $3 needs orchard-gguf-join or Python 3."
     fi
     of=$(printf '%05d' "$2")
     consumed=0
@@ -1936,7 +1936,7 @@ download_muse_spark_q8_split() {
         i=$((i + 1))
     done
     REPO=$MUSE_SPARK_IMATRIX_REPO download_one_hf "$MUSE_SPARK_IMATRIX_FILE"
-    echo "The source for recipes/muse-spark-q2k-q4k.sh: $OUT_DIR/$MUSE_SPARK_Q8_DIR/$MUSE_SPARK_Q8_FIRST"
+    echo "The source for engine/recipes/muse-spark-q2k-q4k.sh: $OUT_DIR/$MUSE_SPARK_Q8_DIR/$MUSE_SPARK_Q8_FIRST"
 }
 
 if [ "$MODEL" = "ds41f-mxfp4" ]; then

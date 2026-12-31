@@ -1,10 +1,10 @@
 /ds4
-/jucee-engine
+/orchard-engine
 /ds4-server
 /ds4-bench
 /ds4-eval
 /ds4-agent
-/jucee-gguf-join
+/orchard-gguf-join
 /ds4-gguf-join
 /.build-flags
 /ds4_native

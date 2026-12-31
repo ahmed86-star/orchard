@@ -1,6 +1,6 @@
 # Models Larger Than RAM (SSD Streaming)
 
-Run models exceeding GPU memory by keeping shared layers resident and streaming routed MoE experts from NVMe SSD (`--ssd-streaming`, `--ssd-streaming-cache-experts`, `--ssd-streaming-full-layers`). Defaults live in `supervisor/defaults.tsv` (off by default).
+Run models exceeding GPU memory by keeping shared layers resident and streaming routed MoE experts from NVMe SSD (`--ssd-streaming`, `--ssd-streaming-cache-experts`, `--ssd-streaming-full-layers`). Defaults live in `engine/supervisor/defaults.tsv` (off by default).
 
 ## Tuning & Residency Invariants
 

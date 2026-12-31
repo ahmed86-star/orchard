@@ -72,12 +72,12 @@ typedef struct {
 } join_plan;
 
 static void die(const char *msg) {
-    fprintf(stderr, "jucee-gguf-join: %s\n", msg);
+    fprintf(stderr, "orchard-gguf-join: %s\n", msg);
     exit(1);
 }
 
 static void die_errno(const char *msg) {
-    fprintf(stderr, "jucee-gguf-join: %s: %s\n", msg, strerror(errno));
+    fprintf(stderr, "orchard-gguf-join: %s: %s\n", msg, strerror(errno));
     exit(1);
 }
 
@@ -151,7 +151,7 @@ static bool gguf_type_layout(uint32_t t, uint64_t *elems, uint64_t *bsize) {
 static uint64_t calc_tensor_bytes(uint32_t ttype, uint32_t ndims, const uint64_t *dims, const char *name) {
     uint64_t elems = 0, bsize = 0;
     if (!gguf_type_layout(ttype, &elems, &bsize)) {
-        fprintf(stderr, "jucee-gguf-join: %s: tensor type %u has no known size; refusing to guess\n", name, ttype);
+        fprintf(stderr, "orchard-gguf-join: %s: tensor type %u has no known size; refusing to guess\n", name, ttype);
         exit(1);
     }
     uint64_t n = 1;
@@ -159,7 +159,7 @@ static uint64_t calc_tensor_bytes(uint32_t ttype, uint32_t ndims, const uint64_t
         if (__builtin_mul_overflow(n, dims[i], &n)) die("tensor element count overflow");
     }
     if (n % elems != 0) {
-        fprintf(stderr, "jucee-gguf-join: %s: %" PRIu64 " values do not fill whole blocks of type %u\n", name, n, ttype);
+        fprintf(stderr, "orchard-gguf-join: %s: %" PRIu64 " values do not fill whole blocks of type %u\n", name, n, ttype);
         exit(1);
     }
     uint64_t bytes = 0;
@@ -180,7 +180,7 @@ static size_t gguf_scalar_size(uint32_t t) {
 static void read_exact(FILE *f, void *buf, size_t n, const char *path) {
     if (n == 0) return;
     if (fread(buf, 1, n, f) != n) {
-        fprintf(stderr, "jucee-gguf-join: %s: the header ends early\n", path);
+        fprintf(stderr, "orchard-gguf-join: %s: the header ends early\n", path);
         exit(1);
     }
 }
@@ -254,7 +254,7 @@ static bool read_gguf_int_or_skip(FILE *f, uint32_t t, int64_t *out, const char 
 static uint64_t file_size_or_die(const char *path) {
     struct stat st;
     if (stat(path, &st) != 0) {
-        fprintf(stderr, "jucee-gguf-join: cannot stat %s: %s\n", path, strerror(errno));
+        fprintf(stderr, "orchard-gguf-join: cannot stat %s: %s\n", path, strerror(errno));
         exit(1);
     }
     return (uint64_t)st.st_size;
@@ -277,13 +277,13 @@ static void read_shard(const char *path, shard_info *s, bool capture_raw_kv, boo
     s->size = file_size_or_die(path);
     FILE *f = fopen(path, "rb");
     if (!f) {
-        fprintf(stderr, "jucee-gguf-join: cannot open %s: %s\n", path, strerror(errno));
+        fprintf(stderr, "orchard-gguf-join: cannot open %s: %s\n", path, strerror(errno));
         exit(1);
     }
     char magic[4];
     read_exact(f, magic, 4, path);
     if (memcmp(magic, "GGUF", 4) != 0) {
-        fprintf(stderr, "jucee-gguf-join: %s: not a GGUF file\n", path);
+        fprintf(stderr, "orchard-gguf-join: %s: not a GGUF file\n", path);
         exit(1);
     }
     s->version = read_u32(f, path);
@@ -298,7 +298,7 @@ static void read_shard(const char *path, shard_info *s, bool capture_raw_kv, boo
         s->kvs[i].has_ival = read_gguf_int_or_skip(f, s->kvs[i].type, &s->kvs[i].ival, path);
         off_t end = ftello(f);
         if (end < start || (uint64_t)end > s->size) {
-            fprintf(stderr, "jucee-gguf-join: %s: the header ends early\n", path);
+            fprintf(stderr, "orchard-gguf-join: %s: the header ends early\n", path);
             exit(1);
         }
         if (strcmp(s->kvs[i].key, "general.alignment") == 0 && s->kvs[i].has_ival && s->kvs[i].ival > 0) {
@@ -332,7 +332,7 @@ static void read_shard(const char *path, shard_info *s, bool capture_raw_kv, boo
     uint64_t ds = align_up(info_end, s->alignment);
     if (s->size < ds) {
         if (s->n_tensors > 0 || s->size < info_end) {
-            fprintf(stderr, "jucee-gguf-join: %s: shorter than its own header\n", path);
+            fprintf(stderr, "orchard-gguf-join: %s: shorter than its own header\n", path);
             exit(1);
         }
         ds = s->size;
@@ -343,7 +343,7 @@ static void read_shard(const char *path, shard_info *s, bool capture_raw_kv, boo
         for (uint64_t i = 0; i < s->n_tensors; i++) {
             uint64_t t_end = 0;
             if (__builtin_add_overflow(s->tensors[i].offset, s->tensors[i].bytes, &t_end) || t_end > s->block_bytes) {
-                fprintf(stderr, "jucee-gguf-join: %s: tensor %s runs past end of shard\n", path, s->tensors[i].name);
+                fprintf(stderr, "orchard-gguf-join: %s: tensor %s runs past end of shard\n", path, s->tensors[i].name);
                 exit(1);
             }
         }
@@ -445,28 +445,28 @@ static char **expand_shard_paths(const char *first_abs, uint32_t *count_out) {
     const char *base_name = slash ? slash + 1 : first_abs;
     size_t blen = strlen(base_name);
     if (blen < 20 || strcmp(base_name + blen - 5, ".gguf") != 0) {
-        fprintf(stderr, "jucee-gguf-join: %s: not named NAME-00001-of-0000N.gguf\n", first_abs);
+        fprintf(stderr, "orchard-gguf-join: %s: not named NAME-00001-of-0000N.gguf\n", first_abs);
         exit(1);
     }
     const char *tail = base_name + blen - 20;
     if (tail[0] != '-' || strncmp(tail + 6, "-of-", 4) != 0) {
-        fprintf(stderr, "jucee-gguf-join: %s: not named NAME-00001-of-0000N.gguf\n", first_abs);
+        fprintf(stderr, "orchard-gguf-join: %s: not named NAME-00001-of-0000N.gguf\n", first_abs);
         exit(1);
     }
     for (int i = 1; i <= 5; i++) {
         if (tail[i] < '0' || tail[i] > '9' || tail[9 + i] < '0' || tail[9 + i] > '9') {
-            fprintf(stderr, "jucee-gguf-join: %s: not named NAME-00001-of-0000N.gguf\n", first_abs);
+            fprintf(stderr, "orchard-gguf-join: %s: not named NAME-00001-of-0000N.gguf\n", first_abs);
             exit(1);
         }
     }
     int no = atoi(tail + 1);
     int count = atoi(tail + 10);
     if (count < 1 || count > 99999) {
-        fprintf(stderr, "jucee-gguf-join: %s: invalid shard count %d\n", first_abs, count);
+        fprintf(stderr, "orchard-gguf-join: %s: invalid shard count %d\n", first_abs, count);
         exit(1);
     }
     if (no != 1) {
-        fprintf(stderr, "jucee-gguf-join: %s: give the first shard (00001), this is shard %d\n", first_abs, no);
+        fprintf(stderr, "orchard-gguf-join: %s: give the first shard (00001), this is shard %d\n", first_abs, no);
         exit(1);
     }
     size_t prefix_len = (size_t)(tail - first_abs);
@@ -488,23 +488,23 @@ static void build_plan(char **paths, uint32_t count, join_plan *plan) {
         read_shard(paths[i], &shards[i], i == 0, true);
         int64_t no = -1, n = -1;
         if (!shard_kv_int(&shards[i], "split.no", &no) || !shard_kv_int(&shards[i], "split.count", &n)) {
-            fprintf(stderr, "jucee-gguf-join: %s: no split.no / split.count; is this a split?\n", paths[i]);
+            fprintf(stderr, "orchard-gguf-join: %s: no split.no / split.count; is this a split?\n", paths[i]);
             exit(1);
         }
         if (no != (int64_t)i || n != (int64_t)count) {
-            fprintf(stderr, "jucee-gguf-join: %s: says it is shard %" PRId64 " of %" PRId64 ", expected %u of %u\n",
+            fprintf(stderr, "orchard-gguf-join: %s: says it is shard %" PRId64 " of %" PRId64 ", expected %u of %u\n",
                     paths[i], no, n, i, count);
             exit(1);
         }
         if (shards[i].alignment != shards[0].alignment || shards[i].version != shards[0].version) {
-            fprintf(stderr, "jucee-gguf-join: %s: alignment or version differs from the first shard's\n", paths[i]);
+            fprintf(stderr, "orchard-gguf-join: %s: alignment or version differs from the first shard's\n", paths[i]);
             exit(1);
         }
         if (__builtin_add_overflow(total_tensors, shards[i].n_tensors, &total_tensors)) die("tensor count overflow");
     }
     int64_t declared = -1;
     if (shard_kv_int(&shards[0], "split.tensors.count", &declared) && (declared < 0 || (uint64_t)declared != total_tensors)) {
-        fprintf(stderr, "jucee-gguf-join: the shards hold %" PRIu64 " tensors, the first says %" PRId64 "\n",
+        fprintf(stderr, "orchard-gguf-join: the shards hold %" PRIu64 " tensors, the first says %" PRId64 "\n",
                 total_tensors, declared);
         exit(1);
     }
@@ -795,7 +795,7 @@ static void sync_folder_of(const char *path) {
     char *dir = parent_dir(path);
     int fd = open(dir, O_RDONLY);
     if (fd < 0 || sync_fd(fd) != 0) {
-        fprintf(stderr, "jucee-gguf-join: could not sync %s: %s\n", dir, strerror(errno));
+        fprintf(stderr, "orchard-gguf-join: could not sync %s: %s\n", dir, strerror(errno));
     }
     if (fd >= 0) close(fd);
     free(dir);
@@ -898,13 +898,13 @@ static void load_sidecar(const char *sidecar, const char *partial, const char *o
     free(text);
 
     if (!rec_out || strcmp(base_name(rec_out), base_name(out)) != 0 || plan->n_blocks != count || done > count) {
-        fprintf(stderr, "jucee-gguf-join: %s is for another join; move %s and it aside\n", sidecar, partial);
+        fprintf(stderr, "orchard-gguf-join: %s is for another join; move %s and it aside\n", sidecar, partial);
         exit(1);
     }
     bool moved = strcmp(rec_out, out) != 0;
     for (uint32_t i = 0; i < count; i++) {
         if (!plan->blocks[i].path || strcmp(base_name(plan->blocks[i].path), base_name(paths[i])) != 0) {
-            fprintf(stderr, "jucee-gguf-join: %s is for another join; move %s and it aside\n", sidecar, partial);
+            fprintf(stderr, "orchard-gguf-join: %s is for another join; move %s and it aside\n", sidecar, partial);
             exit(1);
         }
         if (strcmp(plan->blocks[i].path, paths[i]) != 0) moved = true;
@@ -920,17 +920,17 @@ static void load_sidecar(const char *sidecar, const char *partial, const char *o
     free(rec_out);
     for (uint32_t i = done; i < count; i++) {
         if (!path_exists(paths[i])) {
-            fprintf(stderr, "jucee-gguf-join: shard %s is needed to carry on and is missing; move %s aside to start over\n",
+            fprintf(stderr, "orchard-gguf-join: shard %s is needed to carry on and is missing; move %s aside to start over\n",
                     paths[i], partial);
             exit(1);
         }
         if (file_size_or_die(paths[i]) != plan->blocks[i].size) {
-            fprintf(stderr, "jucee-gguf-join: %s is not the size the join started with\n", paths[i]);
+            fprintf(stderr, "orchard-gguf-join: %s is not the size the join started with\n", paths[i]);
             exit(1);
         }
     }
     if (!path_exists(partial)) {
-        fprintf(stderr, "jucee-gguf-join: %s without %s; remove it to start over\n", sidecar, partial);
+        fprintf(stderr, "orchard-gguf-join: %s without %s; remove it to start over\n", sidecar, partial);
         exit(1);
     }
     shard_info head;
@@ -948,7 +948,7 @@ static void load_sidecar(const char *sidecar, const char *partial, const char *o
     }
     uint64_t psize = file_size_or_die(partial);
     if (psize < expect || psize > max_expect) {
-        fprintf(stderr, "jucee-gguf-join: %s is %" PRIu64 " bytes; %" PRIu64 " would be %u complete blocks. Move it and its .json aside to start over\n",
+        fprintf(stderr, "orchard-gguf-join: %s is %" PRIu64 " bytes; %" PRIu64 " would be %u complete blocks. Move it and its .json aside to start over\n",
                 partial, psize, expect, done);
         exit(1);
     }
@@ -971,7 +971,7 @@ static void copy_block(const join_plan *plan, uint32_t bi, FILE *out_f, uint8_t 
     if (fseeko(out_f, (off_t)dst_off, SEEK_SET) != 0) die_errno("seek failed on partial output");
     FILE *s = fopen(b->path, "rb");
     if (!s) {
-        fprintf(stderr, "jucee-gguf-join: cannot open shard %s: %s\n", b->path, strerror(errno));
+        fprintf(stderr, "orchard-gguf-join: cannot open shard %s: %s\n", b->path, strerror(errno));
         exit(1);
     }
     if (fseeko(s, (off_t)b->data_start, SEEK_SET) != 0) die_errno("seek failed on shard");
@@ -980,7 +980,7 @@ static void copy_block(const join_plan *plan, uint32_t bi, FILE *out_f, uint8_t 
         size_t take = rem > JOIN_CHUNK ? JOIN_CHUNK : (size_t)rem;
         if (fread(buf, 1, take, s) != take) {
             if (ferror(s)) die_errno("read failed on shard");
-            fprintf(stderr, "jucee-gguf-join: %s: ended early; was it changed while joining?\n", b->path);
+            fprintf(stderr, "orchard-gguf-join: %s: ended early; was it changed while joining?\n", b->path);
             exit(1);
         }
         if (fwrite(buf, 1, take, out_f) != take) die_errno("write failed on partial output");
@@ -1018,7 +1018,7 @@ static void check_block(const join_plan *plan, uint32_t bi, FILE *out_f) {
             if (fseeko(out_f, (off_t)(plan->data_start + t->offset + ats[k]), SEEK_SET) != 0) die_errno("seek failed verifying output");
             read_exact(out_f, got, (size_t)n, "partial");
             if (memcmp(want, got, (size_t)n) != 0) {
-                fprintf(stderr, "jucee-gguf-join: %s: the copied bytes differ from %s at %" PRIu64 "\n",
+                fprintf(stderr, "orchard-gguf-join: %s: the copied bytes differ from %s at %" PRIu64 "\n",
                         t->name, b->path, ats[k]);
                 exit(1);
             }
@@ -1031,11 +1031,11 @@ static void verify_output(const char *path, const join_plan *plan) {
     shard_info got;
     read_shard(path, &got, false, true);
     if (got.alignment != plan->alignment || got.data_start != plan->data_start) {
-        fprintf(stderr, "jucee-gguf-join: %s: alignment or data start differ from the plan\n", path);
+        fprintf(stderr, "orchard-gguf-join: %s: alignment or data start differ from the plan\n", path);
         exit(1);
     }
     if (got.n_tensors != plan->n_tensors) {
-        fprintf(stderr, "jucee-gguf-join: %s: %" PRIu64 " tensors, planned %" PRIu64 "\n",
+        fprintf(stderr, "orchard-gguf-join: %s: %" PRIu64 " tensors, planned %" PRIu64 "\n",
                 path, got.n_tensors, plan->n_tensors);
         exit(1);
     }
@@ -1047,28 +1047,28 @@ static void verify_output(const char *path, const join_plan *plan) {
                     a->type == b->type && a->offset == b->offset;
         for (uint32_t d = 0; same && d < a->ndims; d++) same = a->dims[d] == b->dims[d];
         if (!same) {
-            fprintf(stderr, "jucee-gguf-join: %s: tensor %s is not as planned\n", path, a->name);
+            fprintf(stderr, "orchard-gguf-join: %s: tensor %s is not as planned\n", path, a->name);
             exit(1);
         }
         if (a->offset % plan->alignment != 0) {
-            fprintf(stderr, "jucee-gguf-join: %s: %s at %" PRIu64 " is off the alignment\n", path, a->name, a->offset);
+            fprintf(stderr, "orchard-gguf-join: %s: %s at %" PRIu64 " is off the alignment\n", path, a->name, a->offset);
             exit(1);
         }
         uint64_t t_end = 0, f_end = 0;
         if (__builtin_add_overflow(a->offset, a->bytes, &t_end) ||
             __builtin_add_overflow(got.data_start, t_end, &f_end) || f_end > fsz) {
-            fprintf(stderr, "jucee-gguf-join: %s: %s runs past the end of the file\n", path, a->name);
+            fprintf(stderr, "orchard-gguf-join: %s: %s runs past the end of the file\n", path, a->name);
             exit(1);
         }
     }
     for (uint64_t i = 0; i < got.n_kv; i++) {
         if (is_split_key(got.kvs[i].key)) {
-            fprintf(stderr, "jucee-gguf-join: %s: %s is still in the header\n", path, got.kvs[i].key);
+            fprintf(stderr, "orchard-gguf-join: %s: %s is still in the header\n", path, got.kvs[i].key);
             exit(1);
         }
     }
     if (fsz != plan->total) {
-        fprintf(stderr, "jucee-gguf-join: %s: %" PRIu64 " bytes, planned %" PRIu64 "\n", path, fsz, plan->total);
+        fprintf(stderr, "orchard-gguf-join: %s: %" PRIu64 " bytes, planned %" PRIu64 "\n", path, fsz, plan->total);
         exit(1);
     }
 }
@@ -1133,16 +1133,16 @@ int main(int argc, char **argv) {
         } else if (!out_arg) {
             out_arg = argv[i];
         } else {
-            die("usage: jucee-gguf-join FIRST-00001-of-0000N.gguf OUT.gguf [--delete-shards]");
+            die("usage: orchard-gguf-join FIRST-00001-of-0000N.gguf OUT.gguf [--delete-shards]");
         }
     }
     if (!first_arg || !out_arg) {
-        die("usage: jucee-gguf-join FIRST-00001-of-0000N.gguf OUT.gguf [--delete-shards]");
+        die("usage: orchard-gguf-join FIRST-00001-of-0000N.gguf OUT.gguf [--delete-shards]");
     }
     char *first = abspath_norm(first_arg);
     char *out = abspath_norm(out_arg);
     if (path_exists(out)) {
-        fprintf(stderr, "jucee-gguf-join: %s exists; move it aside first\n", out);
+        fprintf(stderr, "orchard-gguf-join: %s exists; move it aside first\n", out);
         exit(1);
     }
     size_t p_cap = strlen(out) + 16;
@@ -1167,7 +1167,7 @@ int main(int argc, char **argv) {
     } else {
         for (uint32_t i = 0; i < count; i++) {
             if (!path_exists(paths[i])) {
-                fprintf(stderr, "jucee-gguf-join: missing shard %s\n", paths[i]);
+                fprintf(stderr, "orchard-gguf-join: missing shard %s\n", paths[i]);
                 exit(1);
             }
         }
@@ -1184,7 +1184,7 @@ int main(int argc, char **argv) {
         uint64_t need = (delete_shards ? max_blk : plan.total) + (1ULL << 30);
         uint64_t avail = free_disk_bytes(out);
         if (avail < need) {
-            fprintf(stderr, "jucee-gguf-join: not enough free space for the join (%" PRIu64 " GiB needed); the shards are kept\n",
+            fprintf(stderr, "orchard-gguf-join: not enough free space for the join (%" PRIu64 " GiB needed); the shards are kept\n",
                     need >> 30);
             exit(1);
         }

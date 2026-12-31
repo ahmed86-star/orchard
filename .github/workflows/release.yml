@@ -17,7 +17,7 @@ jobs:
     runs-on: macos-26
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
-      NOTARY_PROFILE: jucee-notary
+      NOTARY_PROFILE: orchard-notary
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,7 +40,7 @@ jobs:
           [ -n "$APP_P12" ] && [ -n "$API_KEY_P8" ] && [ -n "$API_KEY_ID" ] || {
             echo "::error::DEVELOPER_ID_APPLICATION_P12, NOTARY_API_KEY_P8 and NOTARY_API_KEY_ID must be set in this repository's secrets"; exit 1; }
           pass=$(uuidgen)
-          KEYCHAIN="$RUNNER_TEMP/jucee-signing.keychain-db"
+          KEYCHAIN="$RUNNER_TEMP/orchard-signing.keychain-db"
           echo "KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
           security create-keychain -p "$pass" "$KEYCHAIN"
           security set-keychain-settings -lut 21600 "$KEYCHAIN"
@@ -71,56 +71,56 @@ jobs:
           set -euo pipefail
           if [ -n "$PROFILE_B64" ] && [ -n "$TEAM" ]; then
             umask 077
-            echo "$PROFILE_B64" | base64 --decode > "$RUNNER_TEMP/Jucee.provisionprofile"
-            echo "PROVISION_PROFILE=$RUNNER_TEMP/Jucee.provisionprofile" >> "$GITHUB_ENV"
+            echo "$PROFILE_B64" | base64 --decode > "$RUNNER_TEMP/Orchard.provisionprofile"
+            echo "PROVISION_PROFILE=$RUNNER_TEMP/Orchard.provisionprofile" >> "$GITHUB_ENV"
             echo "TEAM_ID=$TEAM" >> "$GITHUB_ENV"
           elif [ -n "$PROFILE_B64" ] || [ -n "$TEAM" ]; then
             echo "::warning::DEVELOPER_ID_PROVISION_PROFILE and APPLE_TEAM_ID go together: with one of them this release is built without iCloud"
           fi
 
       - name: The launcher's checks
-        run: make -C launcher test
+        run: make -C app test
 
-      - name: Build, sign, notarize and staple Jucee.dmg
+      - name: Build, sign, notarize and staple Orchard.dmg
         run: |
           RELEASE_BASE=""
-          if [ "$GITHUB_REPOSITORY" = "bitnautlabs/jucee" ]; then
-            RELEASE_BASE="https://jucee.ai/releases"
+          if [ "$GITHUB_REPOSITORY" = "ahmed86-star/orchard" ]; then
+            RELEASE_BASE="https://github.com/ahmed86-star/orchard/releases"
           fi
-          make -C launcher dmg SIGN_ID="$SIGN_ID" NOTARY_PROFILE="$NOTARY_PROFILE" \
+          make -C app dmg SIGN_ID="$SIGN_ID" NOTARY_PROFILE="$NOTARY_PROFILE" \
             SIGN_KEYCHAIN="$KEYCHAIN" RELEASE_REPO="$GITHUB_REPOSITORY" \
             RELEASE_BASE="$RELEASE_BASE" APP_VERSION="$TAG"
-          spctl --assess --type execute -vv launcher/Jucee.app
-          codesign --verify --verbose=2 launcher/Jucee.dmg
-          xcrun stapler validate launcher/Jucee.dmg
-          shasum -a 256 launcher/Jucee.dmg | tee launcher/Jucee.dmg.sha256
+          spctl --assess --type execute -vv app/Orchard.app
+          codesign --verify --verbose=2 app/Orchard.dmg
+          xcrun stapler validate app/Orchard.dmg
+          shasum -a 256 app/Orchard.dmg | tee app/Orchard.dmg.sha256
 
       - name: The app as the update reads it
         run: |
           set -euo pipefail
-          ditto -c -k --keepParent launcher/Jucee.app launcher/Jucee.app.zip
-          sum=$(shasum -a 256 launcher/Jucee.app.zip | awk '{print $1}')
-          bytes=$(stat -f %z launcher/Jucee.app.zip)
+          ditto -c -k --keepParent app/Orchard.app app/Orchard.app.zip
+          sum=$(shasum -a 256 app/Orchard.app.zip | awk '{print $1}')
+          bytes=$(stat -f %z app/Orchard.app.zip)
           printf '{"tag":"%s","git":"%s","epoch":%s,"sha256":"%s","bytes":%s}\n' \
             "$TAG" "$(git rev-parse --short=9 HEAD)" "$(git log -1 --format=%ct)" "$sum" "$bytes" \
-            | tee launcher/Jucee.app.json
+            | tee app/Orchard.app.json
 
       - name: Upload built release artifacts for macOS 15 verification
         uses: actions/upload-artifact@v4
         with:
           name: release-artifacts
           path: |
-            launcher/Jucee.dmg
-            launcher/Jucee.dmg.sha256
-            launcher/Jucee.app.zip
-            launcher/Jucee.app.json
+            app/Orchard.dmg
+            app/Orchard.dmg.sha256
+            app/Orchard.app.zip
+            app/Orchard.app.json
           retention-days: 7
 
       - name: The keychain goes, whatever happened
         if: ${{ always() }}
         run: |
           [ -n "${KEYCHAIN:-}" ] && security delete-keychain "$KEYCHAIN" 2>/dev/null || true
-          rm -f "$RUNNER_TEMP"/*.p12 "$RUNNER_TEMP"/notary.p8 "$RUNNER_TEMP"/Jucee.provisionprofile
+          rm -f "$RUNNER_TEMP"/*.p12 "$RUNNER_TEMP"/notary.p8 "$RUNNER_TEMP"/Orchard.provisionprofile
 
   smoke-macos-15:
     needs: dmg
@@ -166,7 +166,7 @@ jobs:
               kill -TERM "$APP_PID" 2>/dev/null || true
               wait "$APP_PID" 2>/dev/null || true
             fi
-            pkill -f "$WORK/Jucee.app/Contents/Resources/supervisor/jucee-supervisor" 2>/dev/null || true
+            pkill -f "$WORK/Orchard.app/Contents/Resources/supervisor/orchard-supervisor" 2>/dev/null || true
             if [ -n "$DMG_MOUNT" ]; then
               /usr/bin/hdiutil detach "$DMG_MOUNT" -force >/dev/null 2>&1 || true
             fi
@@ -178,22 +178,22 @@ jobs:
           [ "$(cat "$DEVTOOLS_LOG" 2>/dev/null)" = "git status" ] || { echo "the developer-tool recorder does not see /usr/bin/git"; exit 1; }
           rm -f "$DEVTOOLS_LOG"
 
-          echo "==> Checking notarized DMG and mounted Jucee.app"
-          xcrun stapler validate release-artifacts/Jucee.dmg
+          echo "==> Checking notarized DMG and mounted Orchard.app"
+          xcrun stapler validate release-artifacts/Orchard.dmg
           DMG_MOUNT="$WORK/dmg-mount"
           mkdir -p "$DMG_MOUNT"
-          /usr/bin/hdiutil attach release-artifacts/Jucee.dmg -mountpoint "$DMG_MOUNT" -nobrowse -readonly >/dev/null
-          DMG_APP="$DMG_MOUNT/Jucee.app"
-          [ -d "$DMG_APP" ] || { echo "Jucee.dmg did not contain Jucee.app"; exit 1; }
+          /usr/bin/hdiutil attach release-artifacts/Orchard.dmg -mountpoint "$DMG_MOUNT" -nobrowse -readonly >/dev/null
+          DMG_APP="$DMG_MOUNT/Orchard.app"
+          [ -d "$DMG_APP" ] || { echo "Orchard.dmg did not contain Orchard.app"; exit 1; }
           xcrun stapler validate "$DMG_APP"
           /usr/sbin/spctl --assess --type execute -vv "$DMG_APP"
           /usr/bin/codesign --verify --deep --strict "$DMG_APP"
           python3 - "$DMG_APP/Contents/Info.plist" \
-            "$DMG_APP/Contents/MacOS/Jucee" \
-            "$DMG_APP/Contents/Resources/jucee-engine" \
+            "$DMG_APP/Contents/MacOS/Orchard" \
+            "$DMG_APP/Contents/Resources/orchard-engine" \
             "$DMG_APP/Contents/Resources/ds4" \
-            "$DMG_APP/Contents/Resources/jucee-gguf-join" \
-            "$DMG_APP/Contents/Resources/supervisor/jucee-supervisor" \
+            "$DMG_APP/Contents/Resources/orchard-gguf-join" \
+            "$DMG_APP/Contents/Resources/supervisor/orchard-supervisor" \
             "$DMG_APP/Contents/Resources/omp/omp" <<'PY'
           import plistlib, subprocess, sys
           ver = lambda s: tuple(([int(x) for x in s.strip().split(".")] + [0, 0, 0])[:3])
@@ -225,37 +225,37 @@ jobs:
           /usr/bin/hdiutil detach "$DMG_MOUNT" >/dev/null
           DMG_MOUNT=""
 
-          echo "==> Checking outer Jucee.app (from Jucee.app.zip)"
-          /usr/bin/ditto -x -k release-artifacts/Jucee.app.zip "$WORK"
-          APP="$WORK/Jucee.app"
+          echo "==> Checking outer Orchard.app (from Orchard.app.zip)"
+          /usr/bin/ditto -x -k release-artifacts/Orchard.app.zip "$WORK"
+          APP="$WORK/Orchard.app"
           xcrun stapler validate "$APP"
           /usr/sbin/spctl --assess --type execute -vv "$APP"
           /usr/bin/codesign --verify --deep --strict "$APP"
 
-          echo "==> Checking inner AirDrop Jucee.app"
+          echo "==> Checking inner AirDrop Orchard.app"
           INNER="$WORK/inner"
           mkdir -p "$INNER"
-          /usr/bin/ditto -x -k "$APP/Contents/Resources/app/Jucee.app.zip" "$INNER"
-          xcrun stapler validate "$INNER/Jucee.app"
-          /usr/sbin/spctl --assess --type execute -vv "$INNER/Jucee.app"
-          /usr/bin/codesign --verify --deep --strict "$INNER/Jucee.app"
+          /usr/bin/ditto -x -k "$APP/Contents/Resources/app/Orchard.app.zip" "$INNER"
+          xcrun stapler validate "$INNER/Orchard.app"
+          /usr/sbin/spctl --assess --type execute -vv "$INNER/Orchard.app"
+          /usr/bin/codesign --verify --deep --strict "$INNER/Orchard.app"
 
           HOME_DIR="$WORK/home"
           TMP_DIR="$WORK/tmp"
-          mkdir -p "$HOME_DIR/models" "$HOME_DIR/.jucee/omp" "$TMP_DIR"
+          mkdir -p "$HOME_DIR/models" "$HOME_DIR/.orchard/omp" "$TMP_DIR"
           STOCK_USER=$(id -un)
 
           echo "==> Checking bundled binaries under hidden developer tools"
           ver=$(env -i DEVELOPER_DIR="$DEVTOOLS" HOME="$HOME_DIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin \
-            "$APP/Contents/MacOS/Jucee" --version)
-          [ "$ver" = "$TAG" ] || { echo "Jucee --version returned '$ver', expected '$TAG'"; exit 1; }
+            "$APP/Contents/MacOS/Orchard" --version)
+          [ "$ver" = "$TAG" ] || { echo "Orchard --version returned '$ver', expected '$TAG'"; exit 1; }
 
           env -i DEVELOPER_DIR="$DEVTOOLS" HOME="$HOME_DIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin \
-            "$APP/Contents/Resources/jucee-engine" --help >/dev/null
+            "$APP/Contents/Resources/orchard-engine" --help >/dev/null
           env -i DEVELOPER_DIR="$DEVTOOLS" HOME="$HOME_DIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin \
             "$APP/Contents/Resources/ds4" --help >/dev/null
           env -i DEVELOPER_DIR="$DEVTOOLS" HOME="$HOME_DIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin \
-            "$APP/Contents/Resources/jucee-gguf-join" --done "$WORK/none.json" | /usr/bin/grep -qx 0
+            "$APP/Contents/Resources/orchard-gguf-join" --done "$WORK/none.json" | /usr/bin/grep -qx 0
           env -i DEVELOPER_DIR="$DEVTOOLS" HOME="$HOME_DIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin \
             "$APP/Contents/Resources/omp/omp" --version >/dev/null
 
@@ -263,10 +263,10 @@ jobs:
           printf '{"id":"1","type":"get_state"}\n' | env -i DEVELOPER_DIR="$DEVTOOLS" PI_PY=0 \
             OPENAI_API_KEY=smoke-test-unused \
             HOME="$HOME_DIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin \
-            PI_CONFIG_DIR=.jucee/omp PI_CODING_AGENT_DIR="$HOME_DIR/.jucee/omp" \
-            PI_NATIVES_DIR="$HOME_DIR/.jucee/omp/natives" OMP_PROFILE="" \
+            PI_CONFIG_DIR=.orchard/omp PI_CODING_AGENT_DIR="$HOME_DIR/.orchard/omp" \
+            PI_NATIVES_DIR="$HOME_DIR/.orchard/omp/natives" OMP_PROFILE="" \
             "$APP/Contents/Resources/omp/omp" --mode rpc --no-session --offline --no-extensions --no-lsp \
-            --extension "$APP/Contents/Resources/clients/jucee-models.ts" \
+            --extension "$APP/Contents/Resources/clients/orchard-models.ts" \
             >"$WORK/omp.out" 2>"$WORK/omp.err" || { cat "$WORK/omp.out" "$WORK/omp.err"; exit 1; }
           /usr/bin/grep -q '"success":true' "$WORK/omp.out" || { cat "$WORK/omp.out" "$WORK/omp.err"; exit 1; }
           devtools_unused "omp's RPC mode"
@@ -276,12 +276,12 @@ jobs:
           { sleep 25 | /usr/bin/script -q /dev/null /usr/bin/perl -e 'alarm 20; exec @ARGV' \
             /usr/bin/env -i DEVELOPER_DIR="$DEVTOOLS" PI_PY=0 HOME="$HOME_DIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin \
             USER="$STOCK_USER" LOGNAME="$STOCK_USER" SHELL=/bin/zsh \
-            TERM=xterm-256color COLORTERM=truecolor TERM_PROGRAM=Jucee \
-            PI_CONFIG_DIR=.jucee/omp PI_CODING_AGENT_DIR="$HOME_DIR/.jucee/omp" \
-            PI_NATIVES_DIR="$HOME_DIR/.jucee/omp/natives" OMP_PROFILE="" \
+            TERM=xterm-256color COLORTERM=truecolor TERM_PROGRAM=Orchard \
+            PI_CONFIG_DIR=.orchard/omp PI_CODING_AGENT_DIR="$HOME_DIR/.orchard/omp" \
+            PI_NATIVES_DIR="$HOME_DIR/.orchard/omp/natives" OMP_PROFILE="" \
             "$APP/Contents/Resources/omp/omp" --offline --no-extensions \
-            --extension "$APP/Contents/Resources/clients/jucee-models.ts" \
-            --approval-mode always-ask --models 'jucee/*' --no-lsp; } >"$WORK/omp-screen.out" 2>&1 || omp_rc=$?
+            --extension "$APP/Contents/Resources/clients/orchard-models.ts" \
+            --approval-mode always-ask --models 'orchard/*' --no-lsp; } >"$WORK/omp-screen.out" 2>&1 || omp_rc=$?
           [ "$omp_rc" -eq 14 ] && [ -s "$WORK/omp-screen.out" ] || {
             echo "omp's coding terminal did not stay up in a git checkout (exit $omp_rc)"
             /usr/bin/tail -c 4000 "$WORK/omp-screen.out" || true
@@ -289,33 +289,33 @@ jobs:
           }
           devtools_unused "omp's coding terminal in a git checkout"
 
-          echo "==> Checking jucee-install-update.sh (no-manifest, running-app guard, staged install)"
+          echo "==> Checking orchard-install-update.sh (no-manifest, running-app guard, staged install)"
           env -i DEVELOPER_DIR="$DEVTOOLS" HOME="$HOME_DIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin \
-            /bin/sh "$APP/Contents/Resources/installer/jucee-install-update.sh" \
+            /bin/sh "$APP/Contents/Resources/installer/orchard-install-update.sh" \
             --manifest "$WORK/no-manifest.json" --install-root "$WORK/apps" --open-cmd true
 
           STAGE="$WORK/stage"
-          mkdir -p "$STAGE" "$WORK/apps/Jucee.app/Contents/MacOS"
+          mkdir -p "$STAGE" "$WORK/apps/Orchard.app/Contents/MacOS"
           printf '#include <unistd.h>\nint main(void){sleep(60);return 0;}\n' \
-            | /usr/bin/cc -arch arm64 -x c - -o "$WORK/apps/Jucee.app/Contents/MacOS/Jucee"
-          /usr/bin/touch "$WORK/apps/Jucee.app/Contents/previous-build"
-          /usr/bin/ditto -c -k --keepParent "$APP" "$STAGE/Jucee.app.zip"
+            | /usr/bin/cc -arch arm64 -x c - -o "$WORK/apps/Orchard.app/Contents/MacOS/Orchard"
+          /usr/bin/touch "$WORK/apps/Orchard.app/Contents/previous-build"
+          /usr/bin/ditto -c -k --keepParent "$APP" "$STAGE/Orchard.app.zip"
           TEAM=$(/usr/bin/codesign -dv "$APP" 2>&1 | /usr/bin/sed -n 's/^TeamIdentifier=//p')
           case "$TEAM" in ""|"not set") echo "the app names no signing team"; exit 1;; esac
-          STAGE_SHA=$(/usr/bin/shasum -a 256 "$STAGE/Jucee.app.zip" | /usr/bin/awk '{print $1}')
+          STAGE_SHA=$(/usr/bin/shasum -a 256 "$STAGE/Orchard.app.zip" | /usr/bin/awk '{print $1}')
           printf '{\n  "zip": "%s",\n  "sha256": "%s",\n  "bytes": %s,\n  "stagedAt": %s,\n  "installRoot": "%s",\n  "release": "%s",\n  "requirement": "anchor apple generic and certificate leaf[subject.OU] = \\"%s\\""\n}\n' \
-            "$STAGE/Jucee.app.zip" "$STAGE_SHA" "$(/usr/bin/stat -f %z "$STAGE/Jucee.app.zip")" "$(/bin/date +%s)" \
-            "$WORK/apps" "$TAG" "$TEAM" >"$STAGE/Jucee.app.json"
-          "$WORK/apps/Jucee.app/Contents/MacOS/Jucee" &
+            "$STAGE/Orchard.app.zip" "$STAGE_SHA" "$(/usr/bin/stat -f %z "$STAGE/Orchard.app.zip")" "$(/bin/date +%s)" \
+            "$WORK/apps" "$TAG" "$TEAM" >"$STAGE/Orchard.app.json"
+          "$WORK/apps/Orchard.app/Contents/MacOS/Orchard" &
           DUMMY_PID=$!
           sleep 0.2
           kill -0 "$DUMMY_PID"
           guard_rc=0
           env -i DEVELOPER_DIR="$DEVTOOLS" HOME="$HOME_DIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin \
-            /bin/sh "$APP/Contents/Resources/installer/jucee-install-update.sh" \
-            --manifest "$STAGE/Jucee.app.json" --install-root "$WORK/apps" --open-cmd true --health-cmd true \
+            /bin/sh "$APP/Contents/Resources/installer/orchard-install-update.sh" \
+            --manifest "$STAGE/Orchard.app.json" --install-root "$WORK/apps" --open-cmd true --health-cmd true \
             >"$WORK/installer-guard.out" 2>&1 || guard_rc=$?
-          if [ "$guard_rc" -eq 0 ] || [ ! -e "$WORK/apps/Jucee.app/Contents/previous-build" ] || [ ! -e "$STAGE/Jucee.app.json" ] || [ ! -e "$STAGE/Jucee.app.zip" ]; then
+          if [ "$guard_rc" -eq 0 ] || [ ! -e "$WORK/apps/Orchard.app/Contents/previous-build" ] || [ ! -e "$STAGE/Orchard.app.json" ] || [ ! -e "$STAGE/Orchard.app.zip" ]; then
             echo "the update installer overwrote a running app (exit $guard_rc)"
             cat "$WORK/installer-guard.out" || true
             exit 1
@@ -325,13 +325,13 @@ jobs:
           wait "$DUMMY_PID" 2>/dev/null || true
           DUMMY_PID=""
           env -i DEVELOPER_DIR="$DEVTOOLS" HOME="$HOME_DIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin \
-            /bin/sh "$APP/Contents/Resources/installer/jucee-install-update.sh" \
-            --manifest "$STAGE/Jucee.app.json" --install-root "$WORK/apps" --open-cmd true --health-cmd true
-          inst_ver=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$WORK/apps/Jucee.app/Contents/Info.plist")
+            /bin/sh "$APP/Contents/Resources/installer/orchard-install-update.sh" \
+            --manifest "$STAGE/Orchard.app.json" --install-root "$WORK/apps" --open-cmd true --health-cmd true
+          inst_ver=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$WORK/apps/Orchard.app/Contents/Info.plist")
           [ "$inst_ver" = "$TAG" ] || { echo "the staged update installed '$inst_ver', expected '$TAG'"; exit 1; }
-          [ ! -e "$WORK/apps/Jucee.app/Contents/previous-build" ] || { echo "the staged update left the previous build in place"; exit 1; }
-          [ ! -e "$STAGE/Jucee.app.zip" ] && [ ! -e "$STAGE/Jucee.app.json" ] || { echo "the installer left the staged update behind"; exit 1; }
-          for kept in "$WORK/apps"/.Jucee.app.*; do
+          [ ! -e "$WORK/apps/Orchard.app/Contents/previous-build" ] || { echo "the staged update left the previous build in place"; exit 1; }
+          [ ! -e "$STAGE/Orchard.app.zip" ] && [ ! -e "$STAGE/Orchard.app.json" ] || { echo "the installer left the staged update behind"; exit 1; }
+          for kept in "$WORK/apps"/.Orchard.app.*; do
             [ ! -e "$kept" ] || { echo "the installer left the previous build at $kept"; exit 1; }
           done
           devtools_unused "the update installer"
@@ -339,15 +339,15 @@ jobs:
             /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")
           [ "$pb_ver" = "$TAG" ] || { echo "PlistBuddy returned '$pb_ver', expected '$TAG'"; exit 1; }
           pl_tag=$(env -i DEVELOPER_DIR="$DEVTOOLS" PATH=/usr/bin:/bin:/usr/sbin:/sbin \
-            /usr/bin/plutil -extract tag raw release-artifacts/Jucee.app.json)
+            /usr/bin/plutil -extract tag raw release-artifacts/Orchard.app.json)
           [ "$pl_tag" = "$TAG" ] || { echo "plutil returned '$pl_tag', expected '$TAG'"; exit 1; }
 
-          echo "==> Launching Jucee --background and checking supervisor + catalog"
+          echo "==> Launching Orchard --background and checking supervisor + catalog"
           PORT=47399
           env -i DEVELOPER_DIR="$DEVTOOLS" HOME="$HOME_DIR" \
             USER="$STOCK_USER" LOGNAME="$STOCK_USER" TMPDIR="$TMP_DIR" \
             PATH=/usr/bin:/bin:/usr/sbin:/sbin DS4_PORT="$PORT" \
-            "$APP/Contents/MacOS/Jucee" --background >"$WORK/app.out" 2>&1 &
+            "$APP/Contents/MacOS/Orchard" --background >"$WORK/app.out" 2>&1 &
           APP_PID=$!
           up=0
           for _ in $(seq 1 100); do
@@ -359,7 +359,7 @@ jobs:
           done
           [ "$up" -eq 1 ] || {
             cat "$WORK/app.out" || true
-            for lf in "$HOME_DIR/Library/Logs/Jucee"/*.log; do
+            for lf in "$HOME_DIR/Library/Logs/Orchard"/*.log; do
               [ -f "$lf" ] && { echo "--- $lf ---"; cat "$lf"; } || true
             done
             exit 1
@@ -371,7 +371,7 @@ jobs:
           kill -TERM "$APP_PID" 2>/dev/null || true
           wait "$APP_PID" 2>/dev/null || true
           APP_PID=""
-          pkill -f "$WORK/Jucee.app/Contents/Resources/supervisor/jucee-supervisor" 2>/dev/null || true
+          pkill -f "$WORK/Orchard.app/Contents/Resources/supervisor/orchard-supervisor" 2>/dev/null || true
           devtools_unused "the app and its supervisor"
 
           echo "==> Checking all catalog download targets (--check)"
@@ -450,6 +450,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1 || gh release create "$TAG" -R "${{ github.repository }}" --title "Jucee $TAG" --generate-notes --draft
-          gh release upload "$TAG" -R "${{ github.repository }}" release-artifacts/Jucee.dmg release-artifacts/Jucee.dmg.sha256 \
-            release-artifacts/Jucee.app.zip release-artifacts/Jucee.app.json --clobber
+          gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1 || gh release create "$TAG" -R "${{ github.repository }}" --title "Orchard $TAG" --generate-notes --draft
+          gh release upload "$TAG" -R "${{ github.repository }}" release-artifacts/Orchard.dmg release-artifacts/Orchard.dmg.sha256 \
+            release-artifacts/Orchard.app.zip release-artifacts/Orchard.app.json --clobber

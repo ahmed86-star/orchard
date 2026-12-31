@@ -22,7 +22,7 @@ quality-testing/data/*
 !quality-testing/data/muse-spark-llamacpp-ud-iq2xxs-100/**
 !quality-testing/data/hy4-flash-llamacpp-q4km-108/
 !quality-testing/data/hy4-flash-llamacpp-q4km-108/**
-!quality-testing/data/ergo-q2-jucee-100/
-!quality-testing/data/ergo-q2-jucee-100/**
+!quality-testing/data/ergo-q2-orchard-100/
+!quality-testing/data/ergo-q2-orchard-100/**
 !quality-testing/data/mistral5-nano-llamacpp-mxfp4-100/
 !quality-testing/data/mistral5-nano-llamacpp-mxfp4-100/**

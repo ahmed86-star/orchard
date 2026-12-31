@@ -91,7 +91,7 @@ class Engine:
         deadline = time.time() + self.args.load_timeout
         while time.time() < deadline:
             if self.proc.poll() is not None:
-                raise SystemExit(f"jucee-engine exited during load; see {self.log_path}")
+                raise SystemExit(f"orchard-engine exited during load; see {self.log_path}")
             try:
                 c = http.client.HTTPConnection("127.0.0.1", self.args.port, timeout=2)
                 c.request("GET", "/v1/models")
@@ -103,7 +103,7 @@ class Engine:
             except OSError:
                 pass
             time.sleep(2)
-        raise SystemExit("jucee-engine did not answer before the load timeout")
+        raise SystemExit("orchard-engine did not answer before the load timeout")
 
     def stop(self):
         if self.proc and self.proc.poll() is None:
@@ -300,14 +300,14 @@ def resumed_fast(run, facts, base_s, name):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--server", default="./jucee-engine")
+    ap.add_argument("--server", default="./orchard-engine")
     ap.add_argument("--model", required=True)
     ap.add_argument("--draft", required=True)
     ap.add_argument("--port", type=int, default=18093)
     ap.add_argument("--ctx", type=int, default=65536)
     ap.add_argument("--mtp", action="store_true")
     ap.add_argument("--server-arg", action="append", default=[],
-                    help="extra jucee-engine flags, e.g. '--ssd-streaming'")
+                    help="extra orchard-engine flags, e.g. '--ssd-streaming'")
     ap.add_argument("--loop-turns", type=int, default=4)
     ap.add_argument("--load-timeout", type=int, default=900)
     ap.add_argument("--out", required=True)

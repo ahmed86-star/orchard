@@ -17,7 +17,7 @@ DRAFT=gguf/Qwen3.5-0.8B-Q4_K_M.gguf
 [ -f "$DRAFT" ] || { echo "missing draft $DRAFT"; exit 1; }
 free_gib=$(df -k /System/Volumes/Data | awk 'NR==2{print int($4/1048576)}')
 [ "$free_gib" -ge 15 ] || { echo "disk free ${free_gib} GiB < 15; abort"; exit 1; }
-pgrep -x jucee-engine >/dev/null && { echo "a jucee-engine is running; stop it first"; exit 1; }
+pgrep -x orchard-engine >/dev/null && { echo "a orchard-engine is running; stop it first"; exit 1; }
 
 RD=/tmp/agent_native_accept
 mkdir -p "$RD"

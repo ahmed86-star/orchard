@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check Jucee agent rules and linked docs for broken paths, public leaks, and config drift.
+"""Check Orchard agent rules and linked docs for broken paths, public leaks, and config drift.
 
 Usage:
     python3 scripts/doc-lint.py [--help]
@@ -39,11 +39,11 @@ RULE_DOCS = (
     "docs/SPLIT_DOWNLOADS.md",
     "docs/STATES.md",
     "docs/TOPOLOGY.md",
-    "supervisor/README.md",
-    "launcher/README.md",
-    "console/README.md",
-    "clients/README.md",
-    "recipes/README.md",
+    "engine/supervisor/README.md",
+    "app/README.md",
+    "app/console/README.md",
+    "app/clients/README.md",
+    "engine/recipes/README.md",
     "scripts/README.md",
     "tests/README.md",
 )
@@ -51,7 +51,7 @@ PUBLIC_DOCS = tuple(d for d in RULE_DOCS if d != "AGENTS.md")
 GATE_REACH_DOCS = (
     "AGENTS.md",
     "engine/docs/TESTING.md",
-    "supervisor/README.md",
+    "engine/supervisor/README.md",
 )
 SHAPES_ENGINE_FILES = (
     "engine_ds4.c",
@@ -69,14 +69,14 @@ SHAPES_ENGINE_FILES = (
 )
 PATH_PREFIXES = (
     "scripts/",
-    "clients/",
+    "app/clients/",
     "docs/",
     "engine/",
-    "supervisor/",
-    "launcher/",
+    "engine/supervisor/",
+    "app/",
     "tests/",
-    "recipes/",
-    "console/",
+    "engine/recipes/",
+    "app/console/",
     "models/",
     "core/",
     "gguf-tools/",
@@ -86,10 +86,10 @@ ALLOWED_MISSING = frozenset({
     "engine/tests/test_tp_link",
     "tests/tp_e2e.py",
     "scripts/jw.py",
-    "launcher/Jucee.app",
-    "launcher/Jucee.dmg",
-    "supervisor/jucee-supervisor",
-    "engine/jucee-engine",
+    "app/Orchard.app",
+    "app/Orchard.dmg",
+    "engine/supervisor/orchard-supervisor",
+    "engine/orchard-engine",
     "engine/ds4",
     "engine/ds4-bench",
     "engine/ds4-agent",
@@ -106,26 +106,26 @@ ALLOWED_MISSING = frozenset({
     "gguf-tools/quality-testing/score_llama",
     "engine/gguf-tools/deepseek4-quantize",
     "gguf-tools/deepseek4-quantize",
-    "console/mock/",
+    "app/console/mock/",
     "engine/models/",
     "engine/core/",
     "engine/tests/",
     "engine/docs/",
     "docs/",
     "scripts/",
-    "clients/",
-    "supervisor/",
-    "launcher/",
+    "app/clients/",
+    "engine/supervisor/",
+    "app/",
     "tests/",
-    "recipes/",
-    "console/",
+    "engine/recipes/",
+    "app/console/",
     "models/",
     "core/",
     "gguf-tools/",
     "speed-bench/",
 })
 PUBLIC_FORBIDDEN_RE = (
-    (re.compile(r"jucee-work"), "desk-local jucee-work path"),
+    (re.compile(r"orchard-work"), "desk-local orchard-work path"),
     (re.compile(r"/Users/"), "absolute macOS home path"),
     (re.compile(r"~/work/"), "legacy ~/work/ directory"),
     (re.compile(r"/tmp/[A-Za-z0-9_.-]+"), "hardcoded /tmp/ file path"),
@@ -137,12 +137,12 @@ def path_exists(rel, tok):
     if tok.startswith("tests/out/"):
         return True
     candidates = [os.path.join(REPO, tok)]
-    if rel.startswith("engine/"):
+    if rel.startswith("engine/supervisor/"):
+        candidates.insert(0, os.path.join(REPO, "engine/supervisor", tok))
+    elif rel.startswith("engine/"):
         candidates.insert(0, os.path.join(REPO, "engine", tok))
-    elif rel.startswith("supervisor/"):
-        candidates.insert(0, os.path.join(REPO, "supervisor", tok))
-    elif rel.startswith("launcher/"):
-        candidates.insert(0, os.path.join(REPO, "launcher", tok))
+    elif rel.startswith("app/"):
+        candidates.insert(0, os.path.join(REPO, "app", tok))
     for c in candidates:
         if os.path.exists(c):
             return True
@@ -256,9 +256,9 @@ def check_claude_settings_ports(errors):
     allow = set((data.get("permissions") or {}).get("allow") or [])
     for rule in sorted(allow):
         if ":8000/" in rule:
-            counterpart = rule.replace(":8000/", ":47291/")
+            counterpart = rule.replace(":8000/", ":47300/")
             if counterpart not in allow:
-                errors.append(f".claude/settings.json: missing :47291 counterpart for {rule}")
+                errors.append(f".claude/settings.json: missing :47300 counterpart for {rule}")
 
 
 def main(argv):

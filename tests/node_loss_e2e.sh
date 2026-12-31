@@ -2,14 +2,14 @@
 set -u
 
 HERE=$(cd "$(dirname "$0")" && pwd)
-BIN=${1:-$HERE/../supervisor/jucee-supervisor}
-[ -x "$BIN" ] || { echo "no binary at $BIN (run make in supervisor/)" >&2; exit 1; }
+BIN=${1:-$HERE/../engine/supervisor/orchard-supervisor}
+[ -x "$BIN" ] || { echo "no binary at $BIN (run make in engine/supervisor/)" >&2; exit 1; }
 PORT=${NODE_LOSS_PORT:-9851}
 LOST_AFTER=${NODE_LOSS_AFTER:-4}
 REPORT=${NODE_LOSS_REPORT:-$HERE/out/node_loss_report.md}
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/node-loss.XXXXXX") || exit 1
 export DS4_LOCK_FILE="$WORK/ds4.lock"
-export JUCEE_TEST_HOST_MEMORY="137438953472 137438953472 4294967296 8589934592 128849018880"
+export ORCHARD_TEST_HOST_MEMORY="137438953472 137438953472 4294967296 8589934592 128849018880"
 export HOME="$WORK/home"
 mkdir -p "$HOME"
 
@@ -58,7 +58,7 @@ ctx = 8192
 EOF
 
 mkdir -p "$WORK/engine"
-cat > "$WORK/engine/jucee-engine" <<EOF
+cat > "$WORK/engine/orchard-engine" <<EOF
 #!/bin/sh
 say() { python3 "$HERE/status_say.py" "\$1" 2>/dev/null; }
 case " \$* " in
@@ -120,20 +120,20 @@ while kill -0 \$child 2>/dev/null; do
   sleep 0.2
 done
 EOF
-chmod +x "$WORK/engine/jucee-engine"
-cp "$WORK/engine/jucee-engine" "$WORK/engine/ds4"
+chmod +x "$WORK/engine/orchard-engine"
+cp "$WORK/engine/orchard-engine" "$WORK/engine/ds4"
 
 start() {
   name=$1; port=$2; shift 2
   home="$WORK/$name"
-  mkdir -p "$home/.jucee"
+  mkdir -p "$home/.orchard"
   rm -f "$home/sup.log" "$home/out"
-  printf '{"nodeId":"%s","friendlyName":"%s"}\n' "node-$name" "$name" > "$home/.jucee/node.json"
+  printf '{"nodeId":"%s","friendlyName":"%s"}\n' "node-$name" "$name" > "$home/.orchard/node.json"
   env HOME="$home" "$@" "$BIN" --port "$port" --host 127.0.0.1 --no-peers --allow-control \
-    --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+    --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
     --registry "$WORK/models.ini" --log "$home/sup.log" \
     --nodes-file "$home/nodes.json" --lost-after "$LOST_AFTER" \
-    --self "$WORK/engine/jucee-engine" > "$home/out" 2>&1 &
+    --self "$WORK/engine/orchard-engine" > "$home/out" 2>&1 &
   eval "PID_$name=\$!"
   PIDS="$PIDS $!"
   for _ in $(seq 1 50); do
@@ -517,14 +517,14 @@ printf '[{"nodeId":"node-Work","name":"Work","host":"127.0.0.1","port":%s}]\n' "
 start_peered() {
   name=$1; port=$2; shift 2
   home="$WORK/$name"
-  mkdir -p "$home/.jucee"
+  mkdir -p "$home/.orchard"
   rm -f "$home/sup.log" "$home/out"
-  printf '{"nodeId":"%s","friendlyName":"%s"}\n' "node-$name" "$name" > "$home/.jucee/node.json"
+  printf '{"nodeId":"%s","friendlyName":"%s"}\n' "node-$name" "$name" > "$home/.orchard/node.json"
   env HOME="$home" "$@" "$BIN" --port "$port" --host 127.0.0.1 --no-advertise --allow-control \
-    --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+    --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
     --registry "$WORK/models.ini" --log "$home/sup.log" \
     --nodes-file "$home/nodes.json" --lost-after "$LOST_AFTER" \
-    --self "$WORK/engine/jucee-engine" > "$home/out" 2>&1 &
+    --self "$WORK/engine/orchard-engine" > "$home/out" 2>&1 &
   eval "PID_$name=\$!"
   PIDS="$PIDS $!"
   for _ in $(seq 1 50); do

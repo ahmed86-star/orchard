@@ -38,7 +38,7 @@ if [ "$SPEC_LIVE" = 1 ]; then
   echo "      accepted (this exercises the shipped native path end to end)."
 fi
 echo "== starting server on :$PORT (large target model; Ctrl-C when done) =="
-./jucee-engine "${srvargs[@]}" --port "$PORT" &
+./orchard-engine "${srvargs[@]}" --port "$PORT" &
 SRV=$!
 trap 'kill $SRV 2>/dev/null' EXIT
 READY=0

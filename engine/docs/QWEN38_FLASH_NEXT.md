@@ -1,6 +1,6 @@
 # Qwen3.8 Flash Next
 
-Family-specific notes for `engine/models/qwen4/`. Download targets (`qwen38-q2`, `qwen38-q4k`, `qwen38-vision`) live in `engine/download_model.sh`; drafter defaults (built-in MTP) live in `supervisor/defaults.tsv`; validation targets live in `engine/Makefile` (`test-qwen4-*`).
+Family-specific notes for `engine/models/qwen4/`. Download targets (`qwen38-q2`, `qwen38-q4k`, `qwen38-vision`) live in `engine/download_model.sh`; drafter defaults (built-in MTP) live in `engine/supervisor/defaults.tsv`; validation targets live in `engine/Makefile` (`test-qwen4-*`).
 
 ## Family-Specific Caveats
 

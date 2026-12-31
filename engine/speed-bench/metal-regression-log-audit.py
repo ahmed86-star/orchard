@@ -10,7 +10,7 @@ bands = [(0, 8192), (8192, 12288), (12288, 16384), (16384, 20480),
          (65536, 102400), (102400, 10**9)]
 with open(sys.argv[1], encoding="utf-8", errors="replace") as log:
     for line_no, line in enumerate(log, 1):
-        match = re.search(r"===== Jucee (\S+) started", line)
+        match = re.search(r"===== Orchard (\S+) started", line)
         if match:
             build = match[1]
             run = None

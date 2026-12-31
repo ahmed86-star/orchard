@@ -1,10 +1,10 @@
-# ds4 — the Jucee engine
+# ds4 — the Orchard engine
 
-This directory is the engine inside the Jucee monorepo, imported with its
-full history. The engine executables remain `jucee-engine`, `ds4`, and
+This directory is the engine inside the Orchard monorepo, imported with its
+full history. The engine executables remain `orchard-engine`, `ds4`, and
 `ds4-bench`; the in-tree location does not change API paths, model formats,
 or the upstream project identity. The launcher packages this tree by
-default (`make -C launcher app`, or just `make` from the repo root); set
+default (`make -C app app`, or just `make` from the repo root); set
 `DS4_ENGINE=/path/to/another-checkout` to package a different engine. An
 already installed app retains its bundled engine until rebuilt and updated.
 
@@ -99,7 +99,7 @@ So, while this project attempts to be usable for the featured models and the mos
 
 ## Start Here
 
-This engine is the `engine/` directory of the Jucee repository. Build it with
+This engine is the `engine/` directory of the Orchard repository. Build it with
 `make` here (`make -C engine` from the repository root). The [Metal guide](docs/METAL.md) covers prerequisites,
 memory sizing, and machine-specific setups.
 
@@ -122,14 +122,14 @@ Once built and with a model downloaded:
 ./ds4
 ./ds4 -p "Explain Redis streams in one paragraph."
 ./ds4-agent
-./jucee-engine --ctx 32768
+./orchard-engine --ctx 32768
 ```
 
 The default model is `ds4flash.gguf`, a link updated by main-model downloads.
 Pass `-m FILE` to choose explicitly. Commands normally run from the repository
 root; use `--chdir /path/to/ds4` when launching elsewhere.
 
-On Metal builds this matters more than it looks: `jucee-engine` loads its shader
+On Metal builds this matters more than it looks: `orchard-engine` loads its shader
 sources from the working directory (or `--chdir`) with no version check, so
 running a binary from a different tree silently compiles that tree's `metal/`
 sources. Run the server from the tree it was built in, or pass `--chdir` to
@@ -170,7 +170,7 @@ Compatible local KV snapshots avoid rebuilding the prompt. Stripped sessions
 and network TP restores require prefill. Sessions containing images cannot yet
 be saved. Saved conversations and traces may contain private information.
 
-For Pi, OpenCode, Codex CLI, or Claude Code, use `jucee-engine` instead and follow
+For Pi, OpenCode, Codex CLI, or Claude Code, use `orchard-engine` instead and follow
 the [client setup guide](docs/CLIENTS.md).
 
 ### Models, images, and speculation
@@ -214,7 +214,7 @@ Read [speculative decoding](docs/SPECULATIVE_DECODING.md) for setup and the
 difference between default opportunistic sampling and `--mtp-exact-sampling`.
 
 Cross-family speculative **prefill** is a separate opt-in feature for long
-text prompts (DeepSeek, GLM and Qwen3.8 chat syntax). Add `--spec-prefill` to `ds4`, `jucee-engine`, or
+text prompts (DeepSeek, GLM and Qwen3.8 chat syntax). Add `--spec-prefill` to `ds4`, `orchard-engine`, or
 `ds4-agent`; a small Qwen model selects prompt spans before target prefill.
 On Metal builds scoring runs in-process with the native Qwen3.5-0.8B
 draft (`gguf/Qwen3.5-0.8B-Q4_K_M.gguf`). The historical MLX oracle worker

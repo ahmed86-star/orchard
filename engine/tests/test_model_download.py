@@ -356,9 +356,9 @@ else:
     out_path.write_bytes(data)
 """)
         fake_curl.chmod(0o755)
-        self.joiner = ROOT / "jucee-gguf-join"
+        self.joiner = ROOT / "orchard-gguf-join"
         if self.joiner.is_file():
-            dst = self.root / "jucee-gguf-join"
+            dst = self.root / "orchard-gguf-join"
             dst.write_bytes(self.joiner.read_bytes())
             dst.chmod(0o755)
         self.env = dict(os.environ, HOME=str(self.root / "home"), HF_TOKEN="",
@@ -628,7 +628,7 @@ else:
         self.assertEqual({p.name for p in self.out.iterdir()}, {MUSE})
 
     def test_resumes_a_join_after_the_models_folder_moved(self):
-        self.assertTrue(self.joiner.is_file(), f"build {self.joiner} first (make -C engine jucee-gguf-join)")
+        self.assertTrue(self.joiner.is_file(), f"build {self.joiner} first (make -C engine orchard-gguf-join)")
         sys.path.insert(0, str(ROOT / "gguf-tools"))
         import gguf_header
         import gguf_join_split as j
@@ -660,7 +660,7 @@ else:
                 os.unlink(local[1])
                 before.rename(self.out)
                 if joiner == "python":
-                    (self.root / "jucee-gguf-join").unlink()
+                    (self.root / "orchard-gguf-join").unlink()
                 out = self.run_download("muse-spark-iq2xxs")
                 self.assertIn("copying block 3 of 6", out)
                 self.assertNotIn("Downloading", out)
@@ -668,7 +668,7 @@ else:
                 self.assertEqual({p.name for p in self.out.iterdir()}, {MUSE})
 
     def test_native_joiner_restarts_a_stray_partial(self):
-        self.assertTrue(self.joiner.is_file(), f"build {self.joiner} first (make -C engine jucee-gguf-join)")
+        self.assertTrue(self.joiner.is_file(), f"build {self.joiner} first (make -C engine orchard-gguf-join)")
         work = self.root / "stray"
         work.mkdir()
         for p in _MUSE_PATHS:
@@ -846,7 +846,7 @@ else:
         for name, path in zip(Q8_SHARDS, _Q8_PATHS):
             self.assertEqual((folder / name).read_bytes(), Path(path).read_bytes(), name)
         self.assertFalse((self.root / "ds4flash.gguf").exists())
-        self.assertIn(f"The source for recipes/muse-spark-q2k-q4k.sh: {folder / Q8_SHARDS[0]}", out)
+        self.assertIn(f"The source for engine/recipes/muse-spark-q2k-q4k.sh: {folder / Q8_SHARDS[0]}", out)
         again = self.run_download("muse-spark-q8-split")
         self.assertEqual(again.count("Already downloaded"), 11, again)
         self.assertNotIn("Downloading", again)
@@ -859,7 +859,7 @@ else:
         self.assertEqual(fields[6], "0")
 
     def test_no_link_inside_an_app_bundle(self):
-        resources = Path(self.tmp.name).resolve() / "Jucee.app" / "Contents" / "Resources"
+        resources = Path(self.tmp.name).resolve() / "Orchard.app" / "Contents" / "Resources"
         resources.mkdir(parents=True)
         (resources / "download_model.sh").write_text(self.script.read_text())
         self.script = resources / "download_model.sh"
@@ -921,7 +921,7 @@ else:
         self.assertEqual(log.read_text(), "hf_from_flag")
 
     def test_native_joiner_parity_resume_and_errors(self):
-        self.assertTrue(self.joiner.is_file(), f"build {self.joiner} first (make -C engine jucee-gguf-join)")
+        self.assertTrue(self.joiner.is_file(), f"build {self.joiner} first (make -C engine orchard-gguf-join)")
         py_join = ROOT / "gguf-tools" / "gguf_join_split.py"
         work = self.root / "join-parity"
         work.mkdir()
@@ -1022,7 +1022,7 @@ else:
         xcrun = developer / "usr" / "bin" / "xcrun"
         xcrun.write_text(f'#!/bin/sh\nprintf "%s\\n" "$*" >> "{calls}"\nexit 1\n')
         xcrun.chmod(0o755)
-        (self.root / "jucee-gguf-join").unlink(missing_ok=True)
+        (self.root / "orchard-gguf-join").unlink(missing_ok=True)
         self.env.pop("DS4_PYTHON", None)
         self.env.pop("DS4_JOINER", None)
         self.env.update(DEVELOPER_DIR=str(developer), DS4_HF_CMD=str(self.bin / "no-hf"),
@@ -1040,11 +1040,11 @@ else:
                 calls.unlink(missing_ok=True)
                 self.env["PATH"] = f"{self.bin}{os.pathsep}{spelled}"
                 out = self.run_download("ds41f-mxfp4", "--check", ok=False, wrap=stock_mac)
-                self.assertIn("needs jucee-gguf-join or Python 3", out)
+                self.assertIn("needs orchard-gguf-join or Python 3", out)
                 self.assertFalse(calls.exists(), calls.read_text() if calls.exists() else "")
 
     def test_stock_mac_zero_dependencies_download_and_join(self):
-        self.assertTrue(self.joiner.is_file(), f"build {self.joiner} first (make -C engine jucee-gguf-join)")
+        self.assertTrue(self.joiner.is_file(), f"build {self.joiner} first (make -C engine orchard-gguf-join)")
         self.env["DS4_HF_CMD"] = str(self.bin / "no-hf")
         self.env["DS4_PYTHON"] = str(self.bin / "no-python")
         release_targets = (
@@ -1096,7 +1096,7 @@ else:
                 self.env["DS4_JOINER"] = str(unusable)
                 refused = self.run_download("ds41f-mxfp4", "--check", ok=False)
                 self.assertIn("DS4_JOINER names", refused)
-                self.assertIn("jucee-gguf-join", refused)
+                self.assertIn("orchard-gguf-join", refused)
                 self.assertIn("DS4_JOINER names", self.run_download("ds41f-mxfp4", ok=False))
                 self.assertFalse((self.out / MX).exists())
         self.env["DS4_PYTHON"] = str(self.bin / "no-python")
@@ -1105,7 +1105,7 @@ else:
         self.assertIn(QWEN_Q2, self.run_download("qwen38-q2", "--check", ok=False))
 
     def test_native_joiner_all_kv_types_and_alignment64(self):
-        self.assertTrue(self.joiner.is_file(), f"build {self.joiner} first (make -C engine jucee-gguf-join)")
+        self.assertTrue(self.joiner.is_file(), f"build {self.joiner} first (make -C engine orchard-gguf-join)")
         py_join = ROOT / "gguf-tools" / "gguf_join_split.py"
         work = self.root / "kv-align64"
         work.mkdir()
@@ -1184,7 +1184,7 @@ else:
                 self.assertTrue(all(c in "0123456789abcdef" for c in sha))
 
     def test_native_joiner_mid_block_cancel_resume_and_bounds(self):
-        self.assertTrue(self.joiner.is_file(), f"build {self.joiner} first (make -C engine jucee-gguf-join)")
+        self.assertTrue(self.joiner.is_file(), f"build {self.joiner} first (make -C engine orchard-gguf-join)")
         py_join = ROOT / "gguf-tools" / "gguf_join_split.py"
         sys.path.insert(0, str(ROOT / "gguf-tools"))
         import gguf_header

@@ -1,6 +1,6 @@
 # Engine Features
 
-Index of `engine/` capabilities and their owning docs across all six release families (DeepSeek V4.1 Flash, GLM-5.3 Flash, Qwen3.8 Flash Next, Muse Spark Open, HY4-Flash, Amazon Ergo). Authoritative defaults live in `supervisor/defaults.tsv`.
+Index of `engine/` capabilities and their owning docs across all six release families (DeepSeek V4.1 Flash, GLM-5.3 Flash, Qwen3.8 Flash Next, Muse Spark Open, HY4-Flash, Amazon Ergo). Authoritative defaults live in `engine/supervisor/defaults.tsv`.
 
 - **Shared GPU layer (`engine/docs/SHARED_GPU_LAYER.md`):** Unified M5 NAX and Metal 3 prefill/MoE/attention/norm/RoPE kernels under `engine/core/`, guarded by `scripts/layer-guard.sh`.
 - **Metal runtime (`engine/docs/METAL.md`):** Whole-model mmap-backed Metal graph respecting `iogpu.wired_limit_mb` (falling back to 70% physical RAM).

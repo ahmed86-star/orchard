@@ -51,12 +51,12 @@ for pid, _, stat, args in rows:
     exit 0
   fi
 fi
-jucee_port() {
-  if [ -r "$HOME/.jucee/port" ]; then tr -dc '0-9' < "$HOME/.jucee/port"
-  elif [ -f "$HOME/.jucee/models.ini" ] || [ -f "$HOME/.ds4/models.ini" ]; then echo 8000
-  else echo 47291; fi
+orchard_port() {
+  if [ -r "$HOME/.orchard/port" ]; then tr -dc '0-9' < "$HOME/.orchard/port"
+  elif [ -f "$HOME/.orchard/models.ini" ] || [ -f "$HOME/.ds4/models.ini" ]; then echo 8000
+  else echo 47300; fi
 }
-body=$(curl -s -m 3 --noproxy '*' "http://127.0.0.1:${JUCEE_PORT:-$(jucee_port)}/instance" 2>/dev/null) || exit 0
+body=$(curl -s -m 3 --noproxy '*' "http://127.0.0.1:${ORCHARD_PORT:-$(orchard_port)}/instance" 2>/dev/null) || exit 0
 read -r state model <<EOF
 $(printf '%s' "$body" | python3 -c 'import json, sys
 try: d = json.load(sys.stdin)

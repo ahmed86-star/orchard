@@ -58,11 +58,11 @@ class QualityGateLaunchCtxTests(unittest.TestCase):
 
     def _make_repo(self):
         repo = Path(self.tmp.name) / "repo"
-        (repo / "bench" / "data").mkdir(parents=True)
+        (repo / "app" / "bench" / "data").mkdir(parents=True)
         for family in ("ergo", "muse", "dsv41", "qwen4", "glm53", "hy4"):
             (repo / "engine" / "models" / family).mkdir(parents=True)
         git_run(repo, "init", "-q", "-b", "main")
-        (repo / "bench" / "sets.tsv").write_text(
+        (repo / "app" / "bench" / "sets.tsv").write_text(
             "ergo-official\tErgo official\tscore\t2\tdata/score-ergo-official.jsonl\tergo\t100\n"
             "muse-official\tMuse official\tscore\t2\tdata/score-muse-official.jsonl\tmuse-spark\t100\n"
             "v41-official\tV41 official\tscore\t2\tdata/score-v41-official.jsonl\tdeepseek41\t100\n"
@@ -98,9 +98,9 @@ class QualityGateLaunchCtxTests(unittest.TestCase):
             + json.dumps({"id": "c2", "prompt": "p2", "continuation": "k2", "tokenWitness": hy4_witness}) + "\n"
         )
         for name in ("ergo-official", "v41-official", "qwen38-official", "glm53-official"):
-            (repo / "bench" / "data" / f"score-{name}.jsonl").write_text(plain_cases)
-        (repo / "bench" / "data" / "score-muse-official.jsonl").write_text(muse_cases)
-        (repo / "bench" / "data" / "score-hy4-official.jsonl").write_text(hy4_cases)
+            (repo / "app" / "bench" / "data" / f"score-{name}.jsonl").write_text(plain_cases)
+        (repo / "app" / "bench" / "data" / "score-muse-official.jsonl").write_text(muse_cases)
+        (repo / "app" / "bench" / "data" / "score-hy4-official.jsonl").write_text(hy4_cases)
         for family in ("ergo", "muse", "dsv41", "qwen4", "glm53", "hy4"):
             (repo / "engine" / "models" / family / f"ds4_{family}.c").write_text(f"int {family}_v = 1;\n")
         git_run(repo, "add", ".")
@@ -158,7 +158,7 @@ class QualityGateLaunchCtxTests(unittest.TestCase):
         w_arg_ctx = w_ctx if worker_argv_ctx is None else worker_argv_ctx
         l_arg_ctx = launch_ctx if leader_argv_ctx is None else leader_argv_ctx
         lead_argv = [
-            "jucee-engine", "--model", "/models/Ergo-Q2.gguf", "--ctx", str(l_arg_ctx),
+            "orchard-engine", "--model", "/models/Ergo-Q2.gguf", "--ctx", str(l_arg_ctx),
             "--port", "62000", "--role", "coordinator", "--tensor-parallel",
             "--tp-workers", "2", "--tp-expert-shares", tp_shares,
             "--listen", "0.0.0.0", "9911", "--transport", "auto",
@@ -203,7 +203,7 @@ class QualityGateLaunchCtxTests(unittest.TestCase):
                 "ranOnNode": "studio-node",
                 "promptScheme": "exact",
                 "performance": [],
-                "builds": [f"jucee-supervisor-{build[:9]}", f"jucee-supervisor-{build[:9]}"],
+                "builds": [f"orchard-supervisor-{build[:9]}", f"orchard-supervisor-{build[:9]}"],
                 "intelligence": [
                     {
                         "set": "ergo-official",
@@ -253,7 +253,7 @@ class QualityGateLaunchCtxTests(unittest.TestCase):
                     "leads": True,
                     "node": {"nodeId": "studio-node"},
                     "tp": {"enabled": True, "failed": False},
-                    "build": {"git": f"jucee-supervisor-{build[:9]}", "app": build[:9]},
+                    "build": {"git": f"orchard-supervisor-{build[:9]}", "app": build[:9]},
                     "instance": {
                         "benchmark": bid,
                         "modelId": "ergo-q2",
@@ -278,7 +278,7 @@ class QualityGateLaunchCtxTests(unittest.TestCase):
                     "leads": False,
                     "node": {"nodeId": "mbp-node"},
                     "tp": {"enabled": True, "failed": False},
-                    "build": {"git": f"jucee-supervisor-{build[:9]}", "app": build[:9]},
+                    "build": {"git": f"orchard-supervisor-{build[:9]}", "app": build[:9]},
                     "instance": {
                         "benchmark": bid,
                         "modelId": "ergo-q2",
@@ -313,7 +313,7 @@ class QualityGateLaunchCtxTests(unittest.TestCase):
         started=1795255200,
     ):
         argv = [
-            "jucee-engine", "--model", f"/models/{mid}.gguf", "--ctx", str(launch_ctx),
+            "orchard-engine", "--model", f"/models/{mid}.gguf", "--ctx", str(launch_ctx),
             "--port", "62001", "--kv-mem-cache", "20GB", "--kv-cache-reject-different-quant",
         ]
         ran = {"batchedSessions": 1, "ssdStreaming": False}
@@ -352,7 +352,7 @@ class QualityGateLaunchCtxTests(unittest.TestCase):
                 "ranOnNode": "studio-node",
                 "promptScheme": "exact",
                 "performance": [],
-                "builds": [f"jucee-supervisor-{build[:9]}"],
+                "builds": [f"orchard-supervisor-{build[:9]}"],
                 "intelligence": [
                     {
                         "set": suite_id,
@@ -384,7 +384,7 @@ class QualityGateLaunchCtxTests(unittest.TestCase):
                     "leads": True,
                     "node": {"nodeId": "studio-node"},
                     "tp": None,
-                    "build": {"git": f"jucee-supervisor-{build[:9]}", "app": build[:9]},
+                    "build": {"git": f"orchard-supervisor-{build[:9]}", "app": build[:9]},
                     "instance": {
                         "benchmark": bid,
                         "modelId": mid,
@@ -731,13 +731,13 @@ class QualityGateLaunchCtxTests(unittest.TestCase):
 
     def test_end_to_end_ergo_check_accept_and_next_branch_with_64k_previous(self):
         repo = Path(self.tmp.name) / "e2e_repo"
-        (repo / "bench" / "data").mkdir(parents=True)
+        (repo / "app" / "bench" / "data").mkdir(parents=True)
         (repo / "engine" / "models" / "ergo").mkdir(parents=True)
         git_run(repo, "init", "-q", "-b", "main")
-        (repo / "bench" / "sets.tsv").write_text(
+        (repo / "app" / "bench" / "sets.tsv").write_text(
             "ergo-official\tErgo official\tscore\t2\tdata/score-ergo-official.jsonl\tergo\t100\n"
         )
-        (repo / "bench" / "data" / "score-ergo-official.jsonl").write_text(
+        (repo / "app" / "bench" / "data" / "score-ergo-official.jsonl").write_text(
             json.dumps({"id": "c1", "prompt": "p1", "continuation": "k1"}) + "\n"
             + json.dumps({"id": "c2", "prompt": "p2", "continuation": "k2"}) + "\n"
         )
@@ -878,22 +878,22 @@ class QualityGateLaunchCtxTests(unittest.TestCase):
 
     def test_clean_argv_ignores_kv_mem_ceiling_flags(self):
         base = self.qs._clean_argv([
-            "jucee-engine", "--model", "/models/m.gguf", "--ctx", "65536",
+            "orchard-engine", "--model", "/models/m.gguf", "--ctx", "65536",
             "--port", "62001", "--memory-ceiling-mb", "239375",
             "--kv-mem-cache", "20GB",
         ])
         with_mb = self.qs._clean_argv([
-            "jucee-engine", "--model", "/models/m.gguf", "--ctx", "65536",
+            "orchard-engine", "--model", "/models/m.gguf", "--ctx", "65536",
             "--port", "62002", "--memory-ceiling-mb", "239200",
             "--kv-mem-ceiling-mb", "247060", "--kv-mem-cache", "20GB",
         ])
         with_bytes = self.qs._clean_argv([
-            "jucee-engine", "--model", "/models/m.gguf", "--ctx", "65536",
+            "orchard-engine", "--model", "/models/m.gguf", "--ctx", "65536",
             "--port", "62003", "--memory-ceiling-mb", "239200",
             "--kv-mem-ceiling-bytes", "259061186560", "--kv-mem-cache", "20GB",
         ])
         with_ram_ceilings = self.qs._clean_argv([
-            "jucee-engine", "--model", "/models/m.gguf", "--ctx", "65536",
+            "orchard-engine", "--model", "/models/m.gguf", "--ctx", "65536",
             "--port", "62004", "--memory-ceiling-mb", "239200",
             "--ram-ceiling-mb", "117613", "--ram-ceiling-bytes", "123326201856",
             "--kv-mem-cache", "20GB",
@@ -902,17 +902,17 @@ class QualityGateLaunchCtxTests(unittest.TestCase):
         self.assertEqual(base, with_bytes)
         self.assertEqual(base, with_ram_ceilings)
 
-    def test_clean_argv_normalizes_ds4_server_and_jucee_engine_basename(self):
+    def test_clean_argv_normalizes_ds4_server_and_orchard_engine_basename(self):
         old_abs = self.qs._clean_argv([
-            "/Applications/Jucee.app/Contents/Resources/ds4-server",
+            "/Applications/Orchard.app/Contents/Resources/ds4-server",
             "--model", "/models/m.gguf", "--ctx", "65536", "--port", "62001",
         ])
         new_abs = self.qs._clean_argv([
-            "/Applications/Jucee.app/Contents/Resources/jucee-engine",
+            "/Applications/Orchard.app/Contents/Resources/orchard-engine",
             "--model", "/models/m.gguf", "--ctx", "65536", "--port", "62002",
         ])
         other_dir = self.qs._clean_argv([
-            "/tmp/other/jucee-engine",
+            "/tmp/other/orchard-engine",
             "--model", "/models/m.gguf", "--ctx", "65536", "--port", "62002",
         ])
         self.assertEqual(old_abs, new_abs)
@@ -1089,14 +1089,14 @@ class QualityGateLaunchCtxTests(unittest.TestCase):
             "gguf": {"arch": "qwen4exp", "contextLength": 262144},
         }
         git_run(repo, "checkout", "-q", "main")
-        (repo / "bench" / "sets.tsv").write_text(
+        (repo / "app" / "bench" / "sets.tsv").write_text(
             "# id\tlabel\tkind\tcount\tfile\tarch\tcontext\n"
             "ergo-official\tErgo Official\tscore\t1\tdata/score-ergo-official.jsonl\tergo\t8192\n"
             "glm53-official\tGLM Official\tscore\t1\tdata/score-glm53-official.jsonl\tglm5-next\t8192\n"
             "qwen38-official\tQwen Official\tscore\t1\tdata/score-qwen38-official.jsonl\tqwen4exp\t8192\n"
         )
         for name in ("glm53-official", "qwen38-official"):
-            (repo / "bench" / "data" / f"score-{name}.jsonl").write_text(
+            (repo / "app" / "bench" / "data" / f"score-{name}.jsonl").write_text(
                 json.dumps({"id": "c1", "prompt": "p", "continuation": "c"}) + "\n"
             )
         (repo / "engine" / "models" / "glm53").mkdir(parents=True, exist_ok=True)
@@ -1121,21 +1121,21 @@ class QualityGateLaunchCtxTests(unittest.TestCase):
                     "ranOnNode": node_id, "modelId": model["id"], "blend": None,
                     "decodeLeader": False, "promptScheme": "exact", "performance": [],
                     "atOnce": False,
-                    "builds": [f"jucee-supervisor-{build_sha[:9]}"],
+                    "builds": [f"orchard-supervisor-{build_sha[:9]}"],
                     "intelligence": [{"set": suite_id, "kind": "score", "asked": 1, "of": 1,
                                       "tokens": 2, "meanNll": 0.5, "standardError": 0.0}],
                 },
                 "tests": {"performance": None, "intelligence": {"sets": {suite_id: 1}, "thinking": False}},
                 "machines": [{
-                    "nodeId": node_id, "name": "Studio", "host": "10.0.0.2", "port": 47291, "leads": True,
+                    "nodeId": node_id, "name": "Studio", "host": "10.0.0.2", "port": 47300, "leads": True,
                     "node": {"nodeId": node_id}, "tp": None,
-                    "build": {"git": f"jucee-supervisor-{build_sha[:9]}"},
+                    "build": {"git": f"orchard-supervisor-{build_sha[:9]}"},
                     "instance": {
                         "benchmark": bid, "modelId": model["id"], "state": "ready", "runId": "r1",
                         "role": None, "layers": None, "tensorParallel": False, "helper": False,
                         "decodeLeader": False, "ctx": model["ctx"], "port": 55000,
                         "ranWith": {"batchedSessions": 1, "ssdStreaming": False},
-                        "launch": ["/Applications/Jucee.app/Contents/Resources/jucee-engine",
+                        "launch": ["/Applications/Orchard.app/Contents/Resources/orchard-engine",
                                    "--model", model["model"], "--ctx", str(model["ctx"]),
                                    "--port", "55000", "--batched-session", "1"],
                     },

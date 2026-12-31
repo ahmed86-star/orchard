@@ -13,7 +13,7 @@ launches a model:
       `prompt_cache: false` (so cold KV checkpoints never split the prompt across
       ranks or truncate `engine.tp.gates`), and the request's record must say so
       (`prompt.raw` = `prompt.evaluated`, from the answer's `timings`, asked for
-      with `X-Jucee-Timings: 1`); a chat request answers HTTP 200 with content or
+      with `X-Orchard-Timings: 1`); a chat request answers HTTP 200 with content or
       reasoning, and the score of the model's stored continuation is read beside
       the leading machine alone's, made the same way, and the model's anchor. It
       is not a quality budget: 64 tokens of one prompt move ~12% with the
@@ -83,7 +83,7 @@ launches a model:
 
   --leader HOST (default: the machine a model's references name, else
   127.0.0.1), --refs FILE (default
-  ~/.jucee/long-path-gate.json), --flag FILE (default ~/.jucee/LONG-GATE-FAILED).
+  ~/.orchard/long-path-gate.json), --flag FILE (default ~/.orchard/LONG-GATE-FAILED).
   `check` with no models takes every model the refs file holds.
 
   --env VAR=VALUE (repeatable; `check` alone): the assignment joins each
@@ -100,22 +100,22 @@ from contextlib import ExitStack, contextmanager
 import json, os, re, signal, sys, time, urllib.error, urllib.parse, urllib.request
 import gate_reach
 
-def jucee_port():
+def orchard_port():
     try:
-        return int(os.environ.get("JUCEE_PORT") or open(os.path.expanduser("~/.jucee/port")).read().strip())
+        return int(os.environ.get("ORCHARD_PORT") or open(os.path.expanduser("~/.orchard/port")).read().strip())
     except (OSError, ValueError):
-        return 8000 if any(os.path.exists(os.path.expanduser(f"~/{d}/models.ini")) for d in (".jucee", ".ds4")) else 47291
+        return 8000 if any(os.path.exists(os.path.expanduser(f"~/{d}/models.ini")) for d in (".orchard", ".ds4")) else 47300
 
 
 _API_KEY = []
 
 
-def jucee_api_key():
+def orchard_api_key():
     if not _API_KEY:
-        key = os.environ.get("JUCEE_API_KEY", "").strip()
+        key = os.environ.get("ORCHARD_API_KEY", "").strip()
         if not key:
             try:
-                with urllib.request.urlopen(f"http://127.0.0.1:{jucee_port()}/cluster/apikey", timeout=5) as r:
+                with urllib.request.urlopen(f"http://127.0.0.1:{orchard_port()}/cluster/apikey", timeout=5) as r:
                     key = json.loads(r.read().decode()).get("apiKey") or ""
             except (OSError, ValueError):
                 key = ""
@@ -139,12 +139,12 @@ SETTINGS = ["model", "ctx", "vision", "specPrefill", "specPrefillModel", "specPr
 
 def call(host, path, body=None, method=None, timeout=60, headers=None):
     data = json.dumps(body, separators=(",", ":")).encode() if body is not None else None
-    req = urllib.request.Request(f"http://{host}:{jucee_port()}{path}", data=data,
+    req = urllib.request.Request(f"http://{host}:{orchard_port()}{path}", data=data,
                                  method=method or ("POST" if data else "GET"))
     req.add_header("Content-Type", "application/json")
     for k, v in (headers or {}).items(): req.add_header(k, v)
-    if jucee_api_key():
-        req.add_header("Authorization", f"Bearer {jucee_api_key()}")
+    if orchard_api_key():
+        req.add_header("Authorization", f"Bearer {orchard_api_key()}")
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.status, json.loads(r.read().decode() or "null")
@@ -560,14 +560,14 @@ def launch_with_sender(lead, row, body, plan):
     if isinstance(sender, dict) and sender.get("id"):
         shost, srow = peer_by_node(sender.get("id"))
         if shost and shost != "127.0.0.1":
-            via_port = (srow or {}).get("port") or sender.get("port") or jucee_port()
+            via_port = (srow or {}).get("port") or sender.get("port") or orchard_port()
             return call("127.0.0.1", "/cluster/launch", {
                 "host": "" if lead == "127.0.0.1" else lead,
-                "port": 0 if lead == "127.0.0.1" else row.get("port", jucee_port()),
+                "port": 0 if lead == "127.0.0.1" else row.get("port", orchard_port()),
                 "viaHost": shost, "viaPort": via_port, **body,
             })
     if lead == "127.0.0.1": return call(lead, "/instance", body)
-    return call("127.0.0.1", "/cluster/launch", {"host": lead, "port": row.get("port", jucee_port()), **body})
+    return call("127.0.0.1", "/cluster/launch", {"host": lead, "port": row.get("port", orchard_port()), **body})
 
 
 def coprefill_launch(mid, members=None):
@@ -772,7 +772,7 @@ def launch(leader, mid, pair, split=None, ctx=None):
     if pair:
         w = worker_of(leader)
         LAST_LAUNCH_RESULT["worker_node"] = w.get("nodeId")
-        worker = {"host": w["route"]["addr"], "port": w.get("port", jucee_port()), "node": w.get("nodeId"),
+        worker = {"host": w["route"]["addr"], "port": w.get("port", orchard_port()), "node": w.get("nodeId"),
                   "modelId": mid, "role": "worker", "tensorParallel": True, "transport": "auto"}
         body = {"modelId": mid, "role": "coordinator", "coordinator": "", "listen": "0.0.0.0 9911",
                 "tensorParallel": True, "transport": "auto", "tpWorkers": 2, "workers": [worker]}
@@ -801,7 +801,7 @@ def stop(hosts, mid):
 
 
 def cleanup_worker_slices(leader, worker_hosts, model_ids=None):
-    if os.environ.get("JUCEE_KEEP_WORKER_SLICES") == "1" or not leader or not worker_hosts:
+    if os.environ.get("ORCHARD_KEEP_WORKER_SLICES") == "1" or not leader or not worker_hosts:
         return 0
     s_lead, d_lead = call(leader, "/models", timeout=15)
     lead_models = (d_lead or {}).get("models") if s_lead == 200 and isinstance(d_lead, dict) else None
@@ -902,7 +902,7 @@ def body(mid, first, **kw):
             "thinking": False, **kw}
 
 
-DEFAULTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "supervisor", "defaults.tsv")
+DEFAULTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "engine", "supervisor", "defaults.tsv")
 
 
 def drafter_default(arch, mode):
@@ -998,7 +998,7 @@ def gate_waits_check(failures, what, hosts, tokens):
 def drafter_check(failures, what, arch, mode, record, launch, streamed=False):
     row = drafter_default(arch, mode)
     if row is None:
-        failures.append(f"{what}: supervisor/defaults.tsv has no drafter row for {arch} {mode}"); return
+        failures.append(f"{what}: engine/supervisor/defaults.tsv has no drafter row for {arch} {mode}"); return
     want, desc, line, measured = row
     flag = drafter_flag(desc, line)
     words = launch or []
@@ -1021,7 +1021,7 @@ def chat(leader, mid):
     t0 = time.time()
     s, d = call(leader, "/v1/chat/completions",
                 body(mid, "200001", max_tokens=64, temperature=0, stream=False, prompt_cache=False),
-                timeout=1800, headers={"X-Jucee-Timings": "1"})
+                timeout=1800, headers={"X-Orchard-Timings": "1"})
     msg = ((d or {}).get("choices") or [{}])[0].get("message", {}) if isinstance(d, dict) else {}
     record = (d or {}).get("timings") if isinstance(d, dict) else None
     record = record if isinstance(record, dict) else {}
@@ -1200,7 +1200,7 @@ def pipeline_check(hosts, mid, ref, failures):
     def ask(messages, n):
         s, d = call(lead, "/v1/chat/completions", {"model": mid, "messages": messages, "thinking": False,
                     "max_tokens": n, "temperature": 0, "stream": False}, timeout=1800,
-                    headers={"X-Jucee-Timings": "1"})
+                    headers={"X-Orchard-Timings": "1"})
         msg = ((d or {}).get("choices") or [{}])[0].get("message", {}) if isinstance(d, dict) else {}
         record = (d or {}).get("timings") if isinstance(d, dict) else None
         return (s, msg.get("content") or "", msg.get("reasoning_content") or msg.get("reasoning") or "",
@@ -1272,7 +1272,7 @@ def coprefill_check(hosts, mid, ref, failures):
     def ask(messages, n):
         s, d = call(lead, "/v1/chat/completions", {"model": mid, "messages": messages, "thinking": False,
                     "max_tokens": n, "temperature": 0, "stream": False}, timeout=1800,
-                    headers={"X-Jucee-Timings": "1"})
+                    headers={"X-Orchard-Timings": "1"})
         msg = ((d or {}).get("choices") or [{}])[0].get("message", {}) if isinstance(d, dict) else {}
         record = (d or {}).get("timings") if isinstance(d, dict) else None
         return (s, msg.get("content") or "", msg.get("reasoning_content") or msg.get("reasoning") or "",
@@ -1379,7 +1379,7 @@ def model(mode, leader, hosts, mid, refs, refs_path, failures):
                 def ask(messages, n):
                     s, d = call(leader, "/v1/chat/completions", {"model": mid, "messages": messages, "thinking": False,
                                 "max_tokens": n, "temperature": 0, "stream": False}, timeout=1800,
-                                headers={"X-Jucee-Timings": "1"})
+                                headers={"X-Orchard-Timings": "1"})
                     msg = ((d or {}).get("choices") or [{}])[0].get("message", {}) if isinstance(d, dict) else {}
                     record = (d or {}).get("timings") if isinstance(d, dict) else None
                     return (s, msg.get("content") or "", msg.get("reasoning_content") or msg.get("reasoning") or "",
@@ -1439,7 +1439,7 @@ def model(mode, leader, hosts, mid, refs, refs_path, failures):
 
 
 def main(argv):
-    opts = {"--leader": None, "--refs": "~/.jucee/long-path-gate.json", "--flag": "~/.jucee/LONG-GATE-FAILED",
+    opts = {"--leader": None, "--refs": "~/.orchard/long-path-gate.json", "--flag": "~/.orchard/LONG-GATE-FAILED",
             "--expect-build": ""}
     args, trace = [], []
     i = 0

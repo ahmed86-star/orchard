@@ -76,7 +76,7 @@ typedef struct {
 } buf;
 
 static void die(const char *msg) {
-    fprintf(stderr, "jucee-engine: %s\n", msg);
+    fprintf(stderr, "orchard-engine: %s\n", msg);
     exit(1);
 }
 
@@ -5092,7 +5092,7 @@ static bool request_tokenize_multimodal_prompt(ds4_engine *e, server *s,
         return false;
     }
     if (!e || !s || !ds4_engine_has_vision(e)) {
-        snprintf(err, errlen, "image input requires starting jucee-engine with --vision FILE");
+        snprintf(err, errlen, "image input requires starting orchard-engine with --vision FILE");
         return false;
     }
 
@@ -8858,7 +8858,7 @@ static bool parse_deepseek_generated_message_ex(server_model_syntax syntax,
             const char *candidate = find_structural_tool_start(
                 syntax, text, strlen(text), 0);
             if (!candidate || !find_any_tool_end(candidate)) {
-                fprintf(stderr, "jucee-engine: thinking not closed, ignoring incomplete DSML in reasoning\n");
+                fprintf(stderr, "orchard-engine: thinking not closed, ignoring incomplete DSML in reasoning\n");
                 ds4_local_unterminated_reasoning(SERVER_MODEL_SYNTAX_DEEPSEEK, text,
                                                  content_out, reasoning_out);
                 return true;
@@ -9153,7 +9153,7 @@ static bool parse_glm_generated_message_ex(const char *text,
             const char *candidate = find_structural_tool_start(
                 SERVER_MODEL_SYNTAX_GLM, text, strlen(text), 0);
             if (!candidate || !strstr(candidate, tool_end)) {
-                fprintf(stderr, "jucee-engine: thinking not closed, ignoring incomplete GLM tool calls in reasoning\n");
+                fprintf(stderr, "orchard-engine: thinking not closed, ignoring incomplete GLM tool calls in reasoning\n");
                 ds4_local_unterminated_reasoning(SERVER_MODEL_SYNTAX_GLM, text,
                                                  content_out, reasoning_out);
                 return true;
@@ -9226,7 +9226,7 @@ static bool parse_hy4_generated_message_ex(const char *text,
         if (!think_end) {
             const char *candidate = find_structural_tool_start(SERVER_MODEL_SYNTAX_HY4, text, len, 0);
             if (!candidate || !strstr(candidate, tk->tool_calls_end)) {
-                fprintf(stderr, "jucee-engine: thinking not closed, ignoring incomplete HY4 tool calls in reasoning\n");
+                fprintf(stderr, "orchard-engine: thinking not closed, ignoring incomplete HY4 tool calls in reasoning\n");
                 ds4_local_unterminated_reasoning(SERVER_MODEL_SYNTAX_HY4, text,
                                                  content_out, reasoning_out);
                 return true;
@@ -9377,7 +9377,7 @@ static bool parse_qwen_generated_message_ex(const char *text,
             const char *candidate = find_structural_tool_start(
                 SERVER_MODEL_SYNTAX_QWEN, text, strlen(text), 0);
             if (!candidate || !strstr(candidate, tool_end)) {
-                fprintf(stderr, "jucee-engine: thinking not closed, ignoring incomplete Qwen tool calls in reasoning\n");
+                fprintf(stderr, "orchard-engine: thinking not closed, ignoring incomplete Qwen tool calls in reasoning\n");
                 ds4_local_unterminated_reasoning(SERVER_MODEL_SYNTAX_QWEN, text,
                                                  content_out, reasoning_out);
                 return true;
@@ -13736,7 +13736,7 @@ static void server_log(ds4_log_type type, const char *fmt, ...) {
     } else {
         char *line = xmalloc((size_t)n + 1);
         vsnprintf(line, (size_t)n + 1, fmt, ap);
-        static const char prefix[] = "jucee-engine: ";
+        static const char prefix[] = "orchard-engine: ";
         if (server_log_request && strncmp(line, prefix, sizeof(prefix) - 1) == 0)
             ds4_log(stderr, type, "%sreq=%llu %s", prefix, server_log_request,
                     line + sizeof(prefix) - 1);
@@ -14074,7 +14074,7 @@ static bool server_encode_image(server *s, const server_image_input *input,
                                 ds4_vision_embedding *out,
                                 char *err, size_t errlen) {
     if (server_image_cache_get(&s->image_cache, input, out)) {
-        server_log(DS4_LOG_KVCACHE, "jucee-engine: vision embedding cache hit");
+        server_log(DS4_LOG_KVCACHE, "orchard-engine: vision embedding cache hit");
         return true;
     }
     for (int attempt = 0;; attempt++) {
@@ -14083,7 +14083,7 @@ static bool server_encode_image(server *s, const server_image_input *input,
             break;
         if (!ds4_gpu_commands_active()) return false;
         if (attempt == 0)
-            server_log(DS4_LOG_KVCACHE, "jucee-engine: vision encode waits for another request's command stream");
+            server_log(DS4_LOG_KVCACHE, "orchard-engine: vision encode waits for another request's command stream");
         if (attempt >= 600) {
             snprintf(err, errlen, "the vision encoder waited 6 s and another request still held the GPU command stream");
             return false;
@@ -14095,7 +14095,7 @@ static bool server_encode_image(server *s, const server_image_input *input,
     server_image_cache_put(&s->image_cache, input, out,
                             (uint32_t)ds4_engine_embd_dim(s->engine),
                             s->image_cache_budget);
-    server_log(DS4_LOG_KVCACHE, "jucee-engine: vision embedding encoded; cache=%zu bytes",
+    server_log(DS4_LOG_KVCACHE, "orchard-engine: vision embedding encoded; cache=%zu bytes",
                s->image_cache.bytes);
     return true;
 }
@@ -14195,11 +14195,11 @@ static void request_log_end_unanswered(request_log *log, bool cancelled) {
     const double seconds = now_sec() - log->started_at;
     if (cancelled) {
         server_log(DS4_LOG_GENERATION,
-                   "jucee-engine: %s ctx=%s gen=%d finish=cancelled %.3fs",
+                   "orchard-engine: %s ctx=%s gen=%d finish=cancelled %.3fs",
                    log->kind, log->ctx_span, log->generated, seconds);
     } else {
         server_log(DS4_LOG_GENERATION,
-                   "jucee-engine: %s ctx=%s gen=%d finish=error error=\"%s\" %.3fs",
+                   "orchard-engine: %s ctx=%s gen=%d finish=error error=\"%s\" %.3fs",
                    log->kind, log->ctx_span, log->generated,
                    log->error[0] ? log->error : "the request ended before its answer",
                    seconds);
@@ -14444,14 +14444,14 @@ static bool server_apply_spec_prefill(server *s, job *j, server_slot *slot,
     const bool visible_cache = cached_tokens > 0 && protected_visible_bytes > 0;
     if (multimodal && cached_tokens > 0 && !visible_cache) {
         server_log(DS4_LOG_PREFILL,
-                   "jucee-engine: speculative prefill skipped for a multimodal request with an exact reusable KV prefix");
+                   "orchard-engine: speculative prefill skipped for a multimodal request with an exact reusable KV prefix");
         return true;
     }
     if (!server_spec_prefill_suffix_is_worth_scoring(input->len,
                                                       cached_tokens)) {
         const int suffix_tokens = input->len - cached_tokens;
         server_log(DS4_LOG_PREFILL,
-                   "jucee-engine: speculative prefill skipped; uncached suffix "
+                   "orchard-engine: speculative prefill skipped; uncached suffix "
                    "is too small for the draft cost cached=%d prompt=%d "
                    "suffix=%d ratio=%.1f%% minimum=8.3%%",
                    cached_tokens, input->len, suffix_tokens,
@@ -14469,7 +14469,7 @@ static bool server_apply_spec_prefill(server *s, job *j, server_slot *slot,
     }
     if (!rendered) {
         server_log(DS4_LOG_WARNING,
-                   "jucee-engine: speculative prefill could not render the prompt, "
+                   "orchard-engine: speculative prefill could not render the prompt, "
                    "failing open; target prompt unchanged");
         return true;
     }
@@ -14489,7 +14489,7 @@ static bool server_apply_spec_prefill(server *s, job *j, server_slot *slot,
         if (!r->image_markers || r->image_count > SERVER_MAX_IMAGES) {
             free(rendered);
             server_log(DS4_LOG_WARNING,
-                       "jucee-engine: speculative prefill cannot locate image markers, failing open; target prompt unchanged");
+                       "orchard-engine: speculative prefill cannot locate image markers, failing open; target prompt unchanged");
             return true;
         }
         const char *cursor = rendered;
@@ -14499,7 +14499,7 @@ static bool server_apply_spec_prefill(server *s, job *j, server_slot *slot,
             if (!marker || marker_len == 0) {
                 free(rendered);
                 server_log(DS4_LOG_WARNING,
-                           "jucee-engine: speculative prefill lost an image marker before scoring, failing open; target prompt unchanged");
+                           "orchard-engine: speculative prefill lost an image marker before scoring, failing open; target prompt unchanged");
                 return true;
             }
             const size_t start = (size_t)(marker - rendered);
@@ -14507,7 +14507,7 @@ static bool server_apply_spec_prefill(server *s, job *j, server_slot *slot,
             if (start < protected_visible_bytes && end > protected_visible_bytes) {
                 free(rendered);
                 server_log(DS4_LOG_WARNING,
-                           "jucee-engine: speculative prefill visible prefix splits an image marker, failing open; target prompt unchanged");
+                           "orchard-engine: speculative prefill visible prefix splits an image marker, failing open; target prompt unchanged");
                 return true;
             }
             if (start >= protected_visible_bytes)
@@ -14524,7 +14524,7 @@ static bool server_apply_spec_prefill(server *s, job *j, server_slot *slot,
         if (cached_tokens > input->len) {
             free(rendered);
             server_log(DS4_LOG_WARNING,
-                       "jucee-engine: speculative prefill cached prefix %d exceeds "
+                       "orchard-engine: speculative prefill cached prefix %d exceeds "
                        "the %d-token prompt, failing open; target prompt unchanged",
                        cached_tokens, input->len);
             return true;
@@ -14540,7 +14540,7 @@ static bool server_apply_spec_prefill(server *s, job *j, server_slot *slot,
             free(rendered);
             ds4_tokens_free(&prefix);
             server_log(DS4_LOG_WARNING,
-                       "jucee-engine: speculative prefill cached text prefix does not "
+                       "orchard-engine: speculative prefill cached text prefix does not "
                        "match the prompt, failing open; target prompt unchanged");
             return true;
         }
@@ -14557,7 +14557,7 @@ static bool server_apply_spec_prefill(server *s, job *j, server_slot *slot,
             ds4_tokens_free(&prefix);
             free(rendered);
             server_log(DS4_LOG_WARNING,
-                       "jucee-engine: speculative prefill recent-context parse failed, "
+                       "orchard-engine: speculative prefill recent-context parse failed, "
                        "failing open; target prompt unchanged");
             return true;
         }
@@ -14570,7 +14570,7 @@ static bool server_apply_spec_prefill(server *s, job *j, server_slot *slot,
             }
             image_range_count += (size_t)recent;
             server_log(DS4_LOG_PREFILL,
-                       "jucee-engine: speculative prefill protected coding context "
+                       "orchard-engine: speculative prefill protected coding context "
                        "bytes=%zu ranges=%d budget=8192", recent_bytes, recent);
         }
     }
@@ -14585,7 +14585,7 @@ static bool server_apply_spec_prefill(server *s, job *j, server_slot *slot,
     while ((lock_rc = pthread_mutex_trylock(&s->spec_prefill_mu)) == EBUSY) {
         if (server_spec_prefill_cancelled(j)) {
             server_log(DS4_LOG_PREFILL,
-                       "jucee-engine: speculative prefill cancelled while waiting for scorer");
+                       "orchard-engine: speculative prefill cancelled while waiting for scorer");
             free(prefix_text);
             ds4_tokens_free(&prefix);
             free(rendered);
@@ -14599,7 +14599,7 @@ static bool server_apply_spec_prefill(server *s, job *j, server_slot *slot,
         ds4_tokens_free(&prefix);
         free(rendered);
         server_log(DS4_LOG_WARNING,
-                   "jucee-engine: speculative prefill lock failed: %s, failing open; "
+                   "orchard-engine: speculative prefill lock failed: %s, failing open; "
                    "target prompt unchanged",
                    strerror(lock_rc));
         return true;
@@ -14614,7 +14614,7 @@ static bool server_apply_spec_prefill(server *s, job *j, server_slot *slot,
         free(prefix_text);
         ds4_tokens_free(&prefix);
         server_log(DS4_LOG_PREFILL,
-                   "jucee-engine: speculative prefill cancelled after %.2fs",
+                   "orchard-engine: speculative prefill cancelled after %.2fs",
                    stats.seconds);
         return false;
     }
@@ -14622,7 +14622,7 @@ static bool server_apply_spec_prefill(server *s, job *j, server_slot *slot,
         free(prefix_text);
         ds4_tokens_free(&prefix);
         server_log(DS4_LOG_WARNING,
-                   "jucee-engine: speculative prefill failed, failing open; "
+                   "orchard-engine: speculative prefill failed, failing open; "
                    "target prompt unchanged: %s",
                    err[0] ? err : "unknown error");
         return true;
@@ -14631,7 +14631,7 @@ static bool server_apply_spec_prefill(server *s, job *j, server_slot *slot,
         free(prefix_text);
         ds4_tokens_free(&prefix);
         server_log(DS4_LOG_PREFILL,
-                   "jucee-engine: speculative prefill %s; target prompt unchanged "
+                   "orchard-engine: speculative prefill %s; target prompt unchanged "
                    "source_bytes=%zu min_bytes=%zu",
                    stats.backend_unavailable ? "backend unavailable" : "skipped",
                    stats.source_bytes, s->spec_prefill.min_bytes);
@@ -14643,7 +14643,7 @@ static bool server_apply_spec_prefill(server *s, job *j, server_slot *slot,
         free(prefix_text);
         ds4_tokens_free(&prefix);
         server_log(DS4_LOG_WARNING,
-                   "jucee-engine: speculative prefill did not retain every protected image marker, failing open; target prompt unchanged");
+                   "orchard-engine: speculative prefill did not retain every protected image marker, failing open; target prompt unchanged");
         return true;
     }
 
@@ -14660,7 +14660,7 @@ static bool server_apply_spec_prefill(server *s, job *j, server_slot *slot,
             free(prefix_text);
             ds4_tokens_free(&prefix);
             server_log(DS4_LOG_WARNING,
-                       "jucee-engine: speculative prefill changed a protected KV "
+                       "orchard-engine: speculative prefill changed a protected KV "
                        "prefix (output=%zu protected=%zu), failing open; "
                        "target prompt unchanged",
                        stats.output_bytes, output_prefix_bytes);
@@ -14674,7 +14674,7 @@ static bool server_apply_spec_prefill(server *s, job *j, server_slot *slot,
                 free(prefix_text);
                 ds4_tokens_free(&prefix);
                 server_log(DS4_LOG_WARNING,
-                           "jucee-engine: speculative prefill could not rebuild image spans, failing open; target prompt unchanged: %s",
+                           "orchard-engine: speculative prefill could not rebuild image spans, failing open; target prompt unchanged: %s",
                            err[0] ? err : "unknown error");
                 return true;
             }
@@ -14690,7 +14690,7 @@ static bool server_apply_spec_prefill(server *s, job *j, server_slot *slot,
             free(prefix_text);
             ds4_tokens_free(&prefix);
             server_log(DS4_LOG_WARNING,
-                       "jucee-engine: speculative prefill could not rebuild image spans, failing open; target prompt unchanged: %s",
+                       "orchard-engine: speculative prefill could not rebuild image spans, failing open; target prompt unchanged: %s",
                        err[0] ? err : "unknown error");
             return true;
         }
@@ -14702,13 +14702,13 @@ static bool server_apply_spec_prefill(server *s, job *j, server_slot *slot,
     if (tokens.len <= 0) {
         free(compressed);
         server_log(DS4_LOG_WARNING,
-                   "jucee-engine: speculative prefill produced an empty target "
+                   "orchard-engine: speculative prefill produced an empty target "
                    "prompt, failing open; target prompt unchanged");
         return true;
     }
     if (tokens.len >= s->ctx_size) {
         server_log(DS4_LOG_WARNING,
-                   "jucee-engine: speculative prefill produced %d rows for a %d-row context; target prompt unchanged",
+                   "orchard-engine: speculative prefill produced %d rows for a %d-row context; target prompt unchanged",
                    tokens.len, s->ctx_size);
         ds4_tokens_free(&tokens);
         free(compressed);
@@ -14726,7 +14726,7 @@ static bool server_apply_spec_prefill(server *s, job *j, server_slot *slot,
     j->stats.spec_prefill.seconds = stats.seconds;
     j->stats.spec_prefill.tps = stats.seconds > 0.0 ? (double)tokens.len / stats.seconds : 0.0;
     server_log(DS4_LOG_PREFILL,
-               "jucee-engine: speculative prefill scope=%s cached=%d tokens=%d->%d reduction=%.1f%% draft=%.2fs bytes=%zu->%zu draft_lookahead_temp=0 target_temp=%.3g",
+               "orchard-engine: speculative prefill scope=%s cached=%d tokens=%d->%d reduction=%.1f%% draft=%.2fs bytes=%zu->%zu draft_lookahead_temp=0 target_temp=%.3g",
                scope, cached_tokens, original_tokens, tokens.len, reduction,
                stats.seconds, stats.input_bytes, stats.output_bytes,
                r->temperature);
@@ -15810,14 +15810,14 @@ static bool kv_cache_open(kv_disk_cache *kc, const char *dir, uint64_t budget_mb
                           bool reject_different_quant, kv_cache_options opt) {
     return ds4_kvstore_open_namespaced(kc, dir, budget_mb, cache_namespace,
                                        reject_different_quant, opt,
-                                       "jucee-engine", kv_cache_log_cb, NULL);
+                                       "orchard-engine", kv_cache_log_cb, NULL);
 }
 
 static bool kv_cache_open_memory(kv_disk_cache *kc, uint64_t budget_bytes,
                                  bool reject_different_quant,
                                  kv_cache_options opt) {
     return ds4_kvstore_open_memory(kc, budget_bytes, reject_different_quant, opt,
-                                   "jucee-engine", kv_cache_log_cb, NULL);
+                                   "orchard-engine", kv_cache_log_cb, NULL);
 }
 
 static void kv_cache_close(kv_disk_cache *kc) {
@@ -16189,7 +16189,7 @@ static bool kv_cache_begin_pending_store(server *s, server_slot *slot) {
     pthread_mutex_unlock(&s->inference_mu);
     if (timing) slot_prefill_timing_note_store(slot, now_sec() - store_t0);
     if (!slot->pending_store && err[0])
-        server_log(DS4_LOG_KVCACHE, "jucee-engine: kv cache continued checkpoint not begun: %s", err);
+        server_log(DS4_LOG_KVCACHE, "orchard-engine: kv cache continued checkpoint not begun: %s", err);
     return slot->pending_store || err[0];
 }
 
@@ -17347,7 +17347,7 @@ static void log_decode_progress(req_kind kind, int prompt_tokens, int completion
     log_flags(flags, sizeof(flags), responses_protocol,
               tools, thinking, dsml_start, dsml_end);
     server_log(DS4_LOG_GENERATION,
-               "jucee-engine: %s ctx=%s gen=%d%s%s decoding chunk=%.2f t/s avg=%.2f t/s %.3fs",
+               "orchard-engine: %s ctx=%s gen=%d%s%s decoding chunk=%.2f t/s avg=%.2f t/s %.3fs",
                kind == REQ_CHAT ? "chat" : "completion",
                ctx,
                completion,
@@ -18163,7 +18163,7 @@ static int server_generation_rewind(server *s, server_slot *slot,
                               live, pos, rebuild ? "true" : "false");
     if (rebuild)
         server_log(DS4_LOG_WARNING,
-                   "jucee-engine: rewinding a speculative block from %d to %d rebuilds the session's %d tokens: "
+                   "orchard-engine: rewinding a speculative block from %d to %d rebuilds the session's %d tokens: "
                    "it cannot rewind in place",
                    live, pos, prefix.len);
     int rc = rebuild ? server_session_sync_multimodal(s, slot, &prefix,
@@ -18220,7 +18220,7 @@ static void log_tool_calls_summary(const char *ctx, const tool_calls *calls,
     char flags[32];
     log_flags(flags, sizeof(flags), responses_protocol, false, false, false, false);
     server_log(DS4_LOG_TOOL,
-               "jucee-engine: tool calls ctx=%s%s%s n=%d raw_tool_text=%d ids=[%s] names=[%s]",
+               "orchard-engine: tool calls ctx=%s%s%s n=%d raw_tool_text=%d ids=[%s] names=[%s]",
                ctx,
                flags[0] ? " " : "",
                flags,
@@ -18309,7 +18309,7 @@ static void server_progress_cb(void *ud, const char *event, int current, int tot
               p->has_tools, false, false, false);
     const char *phase = p->phase ? p->phase : "prefill";
     server_log(DS4_LOG_PREFILL,
-               "jucee-engine: %s ctx=%s%s%s %s chunk %d/%d (%.1f%%) chunk=%.2f t/s avg=%.2f t/s %.3fs",
+               "orchard-engine: %s ctx=%s%s%s %s chunk %d/%d (%.1f%%) chunk=%.2f t/s avg=%.2f t/s %.3fs",
                p->kind == REQ_CHAT ? "chat" : "completion",
                p->ctx,
                flags[0] ? " " : "",
@@ -18336,14 +18336,14 @@ static void send_prefill_failure_response(server *s, job *j,
     if (j->req.stream && progress && progress->headers_sent) {
         if (progress->stream_failed) {
             server_log(DS4_LOG_GENERATION,
-                       "jucee-engine: %s ctx=%s%s%s prefill failed after stream closed: %s",
+                       "orchard-engine: %s ctx=%s%s%s prefill failed after stream closed: %s",
                        kind, ctx, flags && flags[0] ? " " : "",
                        flags && flags[0] ? flags : "", err);
             return;
         }
         if (!sse_error_event(j->fd, &j->req, err)) {
             server_log(DS4_LOG_GENERATION,
-                       "jucee-engine: %s ctx=%s%s%s prefill SSE error failed: %s",
+                       "orchard-engine: %s ctx=%s%s%s prefill SSE error failed: %s",
                        kind, ctx, flags && flags[0] ? " " : "",
                        flags && flags[0] ? flags : "", err);
         }
@@ -18618,7 +18618,7 @@ static void remember_thinking_checkpoint(server *s, server_slot *slot,
         j->req.prompt_preserves_reasoning && !visible_continuation;
     pthread_mutex_unlock(&s->tool_mu);
     server_log(DS4_LOG_KVCACHE,
-               "jucee-engine: thinking live checkpoint remembered ctx=%s live=%d visible=%zu",
+               "orchard-engine: thinking live checkpoint remembered ctx=%s live=%d visible=%zu",
                ctx, ds4_session_pos(slot->session), strlen(visible));
     trace_event(s, trace_id,
                 "thinking live checkpoint remembered: live=%d visible=%zu",
@@ -18657,7 +18657,7 @@ static bool remember_qwen_tool_turn_visible_checkpoint(server *s, server_slot *s
     if (!visible) return false;
     thinking_live_remember(s, slot, visible, &j->req);
     server_log(DS4_LOG_KVCACHE,
-               "jucee-engine: qwen tool-turn visible checkpoint remembered ctx=%s live=%d visible=%zu",
+               "orchard-engine: qwen tool-turn visible checkpoint remembered ctx=%s live=%d visible=%zu",
                ctx, ds4_session_pos(slot->session),
                strlen(visible));
     free(visible);
@@ -18741,7 +18741,7 @@ static tool_checkpoint_result canonicalize_tool_checkpoint(server *s, server_slo
     if (rr == DS4_SESSION_REWRITE_OK) {
         result.owner = TOOL_CHECKPOINT_CANONICAL;
         server_log(DS4_LOG_KVCACHE,
-                   "jucee-engine: tool checkpoint canonicalized ctx=%s common=%d live=%d canonical=%d",
+                   "orchard-engine: tool checkpoint canonicalized ctx=%s common=%d live=%d canonical=%d",
                    ctx, common, live_len, canonical.len);
         trace_event(s, trace_id,
                     "tool checkpoint canonicalized: common=%d live=%d canonical=%d",
@@ -18786,7 +18786,7 @@ static tool_checkpoint_result canonicalize_tool_checkpoint(server *s, server_slo
         const char *source = loaded > 0 ? "disk" : "full";
         const double rebuild_t0 = now_sec();
         server_log(DS4_LOG_KVCACHE,
-                   "jucee-engine: tool checkpoint canonicalization needs %d tokens rebuild ctx=%s request_ctx=%s reason=canonical-tail-rewrite tail=%d discard=%d common=%d live=%d target=%d cached=%d source=%s%s%s",
+                   "orchard-engine: tool checkpoint canonicalization needs %d tokens rebuild ctx=%s request_ctx=%s reason=canonical-tail-rewrite tail=%d discard=%d common=%d live=%d target=%d cached=%d source=%s%s%s",
                    replay_tokens,
                    rebuild_ctx,
                    ctx,
@@ -18828,14 +18828,14 @@ static tool_checkpoint_result canonicalize_tool_checkpoint(server *s, server_slo
             const double rebuild_sec = now_sec() - rebuild_t0;
             if (loaded > 0) {
                 server_log(DS4_LOG_KVCACHE,
-                           "jucee-engine: tool checkpoint rebuild done ctx=%s request_ctx=%s source=disk cached=%d replay=%d target=%d %.3fs",
+                           "orchard-engine: tool checkpoint rebuild done ctx=%s request_ctx=%s source=disk cached=%d replay=%d target=%d %.3fs",
                            rebuild_ctx, ctx, loaded, replay_tokens, canonical.len, rebuild_sec);
                 trace_event(s, trace_id,
                             "tool checkpoint canonicalized via disk: common=%d live=%d canonical=%d cached=%d file=%s",
                             common, live_len, canonical.len, loaded, path ? path : "");
             } else {
                 server_log(DS4_LOG_KVCACHE,
-                           "jucee-engine: tool checkpoint rebuild done ctx=%s request_ctx=%s source=full cached=0 replay=%d target=%d %.3fs",
+                           "orchard-engine: tool checkpoint rebuild done ctx=%s request_ctx=%s source=full cached=0 replay=%d target=%d %.3fs",
                            rebuild_ctx, ctx, replay_tokens, canonical.len, rebuild_sec);
                 trace_event(s, trace_id,
                             "tool checkpoint canonicalized via rebuild: common=%d live=%d canonical=%d reason=%s",
@@ -18845,7 +18845,7 @@ static tool_checkpoint_result canonicalize_tool_checkpoint(server *s, server_slo
             ds4_session_set_progress(slot->session, NULL, NULL);
             ds4_session_set_display_progress(slot->session, NULL, NULL);
             server_log(DS4_LOG_KVCACHE,
-                       "jucee-engine: tool checkpoint rebuild failed ctx=%s request_ctx=%s source=%s cached=%d replay=%d target=%d error=\"%s\"",
+                       "orchard-engine: tool checkpoint rebuild failed ctx=%s request_ctx=%s source=%s cached=%d replay=%d target=%d error=\"%s\"",
                        rebuild_ctx, ctx, source, loaded, replay_tokens,
                        canonical.len, sync_err);
             trace_event(s, trace_id, "tool checkpoint canonicalization failed after rebuild request: %s", sync_err);
@@ -18858,7 +18858,7 @@ static tool_checkpoint_result canonicalize_tool_checkpoint(server *s, server_slo
             ds4_session_common_prefix(slot->session, &live) != live.len)
             result.owner = TOOL_CHECKPOINT_INCOMPLETE;
         server_log(DS4_LOG_KVCACHE,
-                   "jucee-engine: tool checkpoint canonicalization failed ctx=%s common=%d live=%d canonical=%d error=\"%s\"",
+                   "orchard-engine: tool checkpoint canonicalization failed ctx=%s common=%d live=%d canonical=%d error=\"%s\"",
                    ctx, common, live_len, canonical.len, err);
         trace_event(s, trace_id, "tool checkpoint canonicalization failed: %s", err);
     }
@@ -19439,7 +19439,7 @@ static void *decode_worker_main(void *arg) {
                 at += (size_t)snprintf(slots + at, sizeof(slots) - at, "%s%d", i ? "," : "", members[i]->id);
             if (log_batches_attached || !ds4_status_attached())
                 server_log(DS4_LOG_DEFAULT,
-                           "jucee-engine: decode batch count=%d slots=%s rows=%d drafted=%d tokens=%d elapsed=%.3f ms "
+                           "orchard-engine: decode batch count=%d slots=%s rows=%d drafted=%d tokens=%d elapsed=%.3f ms "
                            "status=%s native_rows=%u verified_members=%d",
                            count, slots, row_count, joined ? 0 : spec_count, batch_tokens, batch_ms,
                            rc == 0 ? "ok" : "error", native_rows, rc == 0 && verified ? spec_count : 0);
@@ -19585,7 +19585,7 @@ static void generate_job_inner(server *s, server_slot *slot, job *j) {
         slot->no_store = true;
         kv_cache_slot_reset_live_state(slot);
         server_log(DS4_LOG_GENERATION,
-                   "jucee-engine: %s prompt cache off for this request (prompt_cache=false): no prefix reused, no checkpoint stored",
+                   "orchard-engine: %s prompt cache off for this request (prompt_cache=false): no prefix reused, no checkpoint stored",
                    j->req.kind == REQ_CHAT ? "chat" : "completion");
     }
 
@@ -19678,13 +19678,13 @@ static void generate_job_inner(server *s, server_slot *slot, job *j) {
             cache_source = "memory-rewind";
             cache_diag.rewind_to = reuse.reuse_tokens;
             server_log(DS4_LOG_KVCACHE,
-                       "jucee-engine: rewound live prefix from %d to %d; evaluating %d remaining prompt tokens",
+                       "orchard-engine: rewound live prefix from %d to %d; evaluating %d remaining prompt tokens",
                        old_pos, reuse.reuse_tokens,
                        j->req.prompt.len - reuse.reuse_tokens);
         } else {
             cached = 0;
             server_log(DS4_LOG_KVCACHE,
-                       "jucee-engine: live prefix rewind from %d to %d requires rebuild",
+                       "orchard-engine: live prefix rewind from %d to %d requires rebuild",
                        old_pos, reuse.reuse_tokens);
         }
         break;
@@ -19736,7 +19736,7 @@ static void generate_job_inner(server *s, server_slot *slot, job *j) {
             cached = 0;
             cache_source = "none";
             server_log(DS4_LOG_KVCACHE,
-                       "jucee-engine: live text prefix rewind from %d to %d requires rebuild",
+                       "orchard-engine: live text prefix rewind from %d to %d requires rebuild",
                        old_pos, reuse.reuse_tokens);
             break;
         }
@@ -19745,7 +19745,7 @@ static void generate_job_inner(server *s, server_slot *slot, job *j) {
         cache_diag.rewind_to = reuse.reuse_tokens;
         prompt_for_sync = &effective_prompt;
         server_log(DS4_LOG_KVCACHE,
-                   "jucee-engine: rewound live prefix by text from %d to %d; evaluating %d suffix tokens from byte %zu",
+                   "orchard-engine: rewound live prefix by text from %d to %d; evaluating %d suffix tokens from byte %zu",
                    old_pos, reuse.reuse_tokens,
                    effective_prompt.len - reuse.reuse_tokens,
                    reuse.suffix_off);
@@ -19769,7 +19769,7 @@ static void generate_job_inner(server *s, server_slot *slot, job *j) {
         cache_source = "memory-visible-rewind";
         prompt_for_sync = &effective_prompt;
         server_log(DS4_LOG_KVCACHE,
-                   "jucee-engine: rewound compressed checkpoint to its prompt boundary %d; the reply the client re-rendered will be re-prefilled from its own bytes",
+                   "orchard-engine: rewound compressed checkpoint to its prompt boundary %d; the reply the client re-rendered will be re-prefilled from its own bytes",
                    reuse.reuse_tokens);
         break;
     }
@@ -19784,7 +19784,7 @@ static void generate_job_inner(server *s, server_slot *slot, job *j) {
         cache_source = "memory-visible-reply-tail";
         prompt_for_sync = &effective_prompt;
         server_log(DS4_LOG_KVCACHE,
-                   "jucee-engine: kept compressed checkpoint at %d and prefilled the re-rendered reply tail from byte %zu; the compressor cannot roll the sampled reply back",
+                   "orchard-engine: kept compressed checkpoint at %d and prefilled the re-rendered reply tail from byte %zu; the compressor cannot roll the sampled reply back",
                    reuse.reuse_tokens, reuse.suffix_off);
         break;
     }
@@ -19807,12 +19807,12 @@ static void generate_job_inner(server *s, server_slot *slot, job *j) {
             cache_source = "memory-snapshot";
             cache_diag.rewind_to = reuse.reuse_tokens;
             server_log(DS4_LOG_KVCACHE,
-                       "jucee-engine: restored Qwen prefill frontier from %d to %d; only the suffix past it will be evaluated",
+                       "orchard-engine: restored Qwen prefill frontier from %d to %d; only the suffix past it will be evaluated",
                        old_pos, reuse.reuse_tokens);
         } else {
             cached = 0;
             server_log(DS4_LOG_KVCACHE,
-                       "jucee-engine: Qwen prefill frontier restore from %d to %d requires rebuild",
+                       "orchard-engine: Qwen prefill frontier restore from %d to %d requires rebuild",
                        old_pos, reuse.reuse_tokens);
         }
         break;
@@ -19864,7 +19864,7 @@ static void generate_job_inner(server *s, server_slot *slot, job *j) {
         if (share >= 1024 && incoming_len > share &&
             (frontier_tokens <= 0 || frontier_tokens > old_pos)) {
             server_log(DS4_LOG_KVCACHE,
-                       "jucee-engine: compressed checkpoint not resumed; the "
+                       "orchard-engine: compressed checkpoint not resumed; the "
                        "binding ends at row %d and the session holds %d",
                        frontier_tokens, old_pos);
         } else if (share >= 1024 && incoming_len > share)
@@ -19882,7 +19882,7 @@ static void generate_job_inner(server *s, server_slot *slot, job *j) {
                                            completed, original_image_starts)) {
                     if (completed)
                         server_log(DS4_LOG_KVCACHE,
-                                   "jucee-engine: compressed live replay has %d rows for a %d-row context; falling back to normal prefix lookup",
+                                   "orchard-engine: compressed live replay has %d rows for a %d-row context; falling back to normal prefix lookup",
                                    resume_prompt.len, s->ctx_size);
                     ds4_tokens_free(&resume_prompt);
                     if (!completed) {
@@ -19900,7 +19900,7 @@ static void generate_job_inner(server *s, server_slot *slot, job *j) {
                 effective_prompt = resume_prompt;
                 prompt_for_sync = &effective_prompt;
                 server_log(DS4_LOG_KVCACHE,
-                           "jucee-engine: resuming compressed live checkpoint on "
+                           "orchard-engine: resuming compressed live checkpoint on "
                            "visible prefix share=%zu stored=%zu live=%d kept=%d prompt=%d",
                            share, stored_len, old_pos, frontier_tokens,
                            j->req.prompt.len);
@@ -19914,7 +19914,7 @@ static void generate_job_inner(server *s, server_slot *slot, job *j) {
                     visible_prompt_lcp(slot->visible_live_prompt, incoming_key);
                 free(incoming_key);
                 server_log(DS4_LOG_KVCACHE,
-                           "jucee-engine: compressed checkpoint not resumed; "
+                           "orchard-engine: compressed checkpoint not resumed; "
                            "visible key diverges at byte %zu of %zu (prompt part %zu)%s",
                            miss_lcp, stored_len, slot->visible_live_prompt_bytes,
                            miss_lcp < slot->visible_live_prompt_bytes
@@ -19938,7 +19938,7 @@ static void generate_job_inner(server *s, server_slot *slot, job *j) {
                                  sizeof(prompt_span));
         }
         server_log(DS4_LOG_WARNING,
-                   "jucee-engine: live kv cache miss%s live=%d prompt=%d common=%d vision=%s reason=%s%s%s%s%s",
+                   "orchard-engine: live kv cache miss%s live=%d prompt=%d common=%d vision=%s reason=%s%s%s%s%s",
                    responses_protocol ? " RESPPROTO" : "",
                    old_pos, j->req.prompt.len, common,
                    live_vision_match ? "match" : "mismatch",
@@ -19948,7 +19948,7 @@ static void generate_job_inner(server *s, server_slot *slot, job *j) {
     }
     if (multimodal && cached > 0) {
         server_log(DS4_LOG_KVCACHE,
-                   "jucee-engine: multimodal live kv hit images=%zu cached=%d prompt=%d identity=fingerprint-match",
+                   "orchard-engine: multimodal live kv hit images=%zu cached=%d prompt=%d identity=fingerprint-match",
                    j->req.image_count, cached, prompt_for_sync->len);
     }
     const bool live_miss = cached == 0;
@@ -20055,22 +20055,22 @@ static void generate_job_inner(server *s, server_slot *slot, job *j) {
         if (common < live_pos) {
             if (landed == common)
                 server_log(DS4_LOG_KVCACHE,
-                           "jucee-engine: rewound live rows from %d to %d, where "
+                           "orchard-engine: rewound live rows from %d to %d, where "
                            "they part from the prompt",
                            live_pos, common);
             else if (landed > 0)
                 server_log(DS4_LOG_KVCACHE,
-                           "jucee-engine: live rows part from the prompt at %d; "
+                           "orchard-engine: live rows part from the prompt at %d; "
                            "restored the saved prefill frontier at %d",
                            common, landed);
             else
                 server_log(DS4_LOG_KVCACHE,
-                           "jucee-engine: could not rewind live rows from %d to %d; "
+                           "orchard-engine: could not rewind live rows from %d to %d; "
                            "the prompt is prefilled from row 0",
                            live_pos, common);
         } else if (live_pos > visible_prefix_kept) {
             server_log(DS4_LOG_KVCACHE,
-                       "jucee-engine: kept %d live rows past the binding at %d; "
+                       "orchard-engine: kept %d live rows past the binding at %d; "
                        "the prompt carries them",
                        live_pos - visible_prefix_kept, visible_prefix_kept);
         }
@@ -20129,26 +20129,26 @@ static void generate_job_inner(server *s, server_slot *slot, job *j) {
               j->req.has_tools, false, false, false);
     if (responses_live_continuation) {
         server_log(DS4_LOG_PREFILL,
-                   "jucee-engine: responses live continuation RESPPROTO match=%s ids=%d cached=%d prompt=%d",
+                   "orchard-engine: responses live continuation RESPPROTO match=%s ids=%d cached=%d prompt=%d",
                    responses_live_match ? responses_live_match : "unknown",
                    responses_live_match_ids,
                    cached,
                    prompt_tokens);
     } else if (anthropic_live_continuation) {
         server_log(DS4_LOG_PREFILL,
-                   "jucee-engine: anthropic live continuation match=tool-output-ids ids=%d cached=%d prompt=%d",
+                   "orchard-engine: anthropic live continuation match=tool-output-ids ids=%d cached=%d prompt=%d",
                    anthropic_live_match_ids,
                    cached,
                    prompt_tokens);
     } else if (thinking_live_continuation) {
         server_log(DS4_LOG_PREFILL,
-                   "jucee-engine: thinking live continuation match=visible-prefix cached=%d prompt=%d",
+                   "orchard-engine: thinking live continuation match=visible-prefix cached=%d prompt=%d",
                    cached,
                    prompt_tokens);
     }
     if (responses_visible_replay_without_reasoning) {
         server_log(DS4_LOG_WARNING,
-                   "jucee-engine: responses replay RESPPROTO missing reasoning state; continuing from visible history source=%s cached=%d prompt=%d",
+                   "orchard-engine: responses replay RESPPROTO missing reasoning state; continuing from visible history source=%s cached=%d prompt=%d",
                    cache_source,
                    cached,
                    prompt_tokens);
@@ -20157,7 +20157,7 @@ static void generate_job_inner(server *s, server_slot *slot, job *j) {
                     cache_source, cached);
     }
     server_log(DS4_LOG_PREFILL,
-               "jucee-engine: %s ctx=%s%s%s prompt start",
+               "orchard-engine: %s ctx=%s%s%s prompt start",
                j->req.kind == REQ_CHAT ? "chat" : "completion",
                ctx_span,
                req_flags[0] ? " " : "",
@@ -20165,7 +20165,7 @@ static void generate_job_inner(server *s, server_slot *slot, job *j) {
     request_log_open(&j->log, j->req.kind == REQ_CHAT ? "chat" : "completion",
                      ctx_span, request_t0);
     server_log(DS4_LOG_PREFILL,
-               "jucee-engine: %s ctx=%s sampling temperature=%.3g top_p=%.3g top_k=%d min_p=%.3g",
+               "orchard-engine: %s ctx=%s sampling temperature=%.3g top_p=%.3g top_k=%d min_p=%.3g",
                j->req.kind == REQ_CHAT ? "chat" : "completion", ctx_span,
                j->req.temperature, j->req.top_p, j->req.top_k, j->req.min_p);
     ds4_session_set_progress(slot->session, server_progress_cb, &progress);
@@ -20305,7 +20305,7 @@ static void generate_job_inner(server *s, server_slot *slot, job *j) {
     if (split_sync_start >= 0 && sync_start == split_store_len) sync_start = split_sync_start;
     if (sync_start >= 0)
         server_log(DS4_LOG_PREFILL,
-                   "jucee-engine: %s ctx=%s%s%s prefill evaluated rows %d..%d",
+                   "orchard-engine: %s ctx=%s%s%s prefill evaluated rows %d..%d",
                    j->req.kind == REQ_CHAT ? "chat" : "completion",
                    ctx_span, req_flags[0] ? " " : "", req_flags,
                    sync_start, prompt_tokens);
@@ -20379,7 +20379,7 @@ static void generate_job_inner(server *s, server_slot *slot, job *j) {
     const int evaluated_rows = prompt_tokens > eval_start ? prompt_tokens - eval_start : 0;
     server_prefill_progress_finish(&progress, evaluated_rows);
     server_log(DS4_LOG_PREFILL,
-               "jucee-engine: %s ctx=%s%s%s prompt done %.3fs",
+               "orchard-engine: %s ctx=%s%s%s prompt done %.3fs",
                j->req.kind == REQ_CHAT ? "chat" : "completion",
                ctx_span,
                req_flags[0] ? " " : "",
@@ -20418,7 +20418,7 @@ static void generate_job_inner(server *s, server_slot *slot, job *j) {
     if (j->req.stream) {
         if (progress.stream_failed) {
             server_log(DS4_LOG_GENERATION,
-                       "jucee-engine: %s ctx=%s%s%s stream closed during prefill",
+                       "orchard-engine: %s ctx=%s%s%s stream closed during prefill",
                        j->req.kind == REQ_CHAT ? "chat" : "completion",
                        ctx_span,
                        req_flags[0] ? " " : "",
@@ -20432,7 +20432,7 @@ static void generate_job_inner(server *s, server_slot *slot, job *j) {
         if (!progress.headers_sent && !sse_headers(j->fd, s->enable_cors)) {
             job_mark_cancelled(j);
             server_log(DS4_LOG_GENERATION,
-                       "jucee-engine: %s ctx=%s%s%s sse headers failed",
+                       "orchard-engine: %s ctx=%s%s%s sse headers failed",
                        j->req.kind == REQ_CHAT ? "chat" : "completion",
                        ctx_span,
                        req_flags[0] ? " " : "",
@@ -20448,7 +20448,7 @@ static void generate_job_inner(server *s, server_slot *slot, job *j) {
             !anthropic_sse_start_live(j->fd, &j->req, id,
                                       prompt_tokens, &anthropic_live)) {
             job_mark_cancelled(j);
-            server_log(DS4_LOG_GENERATION, "jucee-engine: chat ctx=%s anthropic stream start failed", ctx_span);
+            server_log(DS4_LOG_GENERATION, "orchard-engine: chat ctx=%s anthropic stream start failed", ctx_span);
             request_live_state_clear_keep_checkpoint(s, slot);
             server_interrupt_checkpoint(s, slot, &j->req,
                                         ds4_session_pos(slot->session));
@@ -20458,7 +20458,7 @@ static void generate_job_inner(server *s, server_slot *slot, job *j) {
         if (j->req.api == API_OPENAI && j->req.kind == REQ_CHAT &&
             !sse_chunk(j->fd, &j->req, id, NULL, NULL)) {
             job_mark_cancelled(j);
-            server_log(DS4_LOG_GENERATION, "jucee-engine: chat ctx=%s openai role chunk failed", ctx_span);
+            server_log(DS4_LOG_GENERATION, "orchard-engine: chat ctx=%s openai role chunk failed", ctx_span);
             request_live_state_clear_keep_checkpoint(s, slot);
             server_interrupt_checkpoint(s, slot, &j->req,
                                         ds4_session_pos(slot->session));
@@ -20472,7 +20472,7 @@ static void generate_job_inner(server *s, server_slot *slot, job *j) {
             if (!responses_sse_created(j->fd, &j->req, &responses_live, responses_created_at)) {
                 job_mark_cancelled(j);
                 server_log(DS4_LOG_GENERATION,
-                           "jucee-engine: chat ctx=%s%s%s responses created event failed",
+                           "orchard-engine: chat ctx=%s%s%s responses created event failed",
                            ctx_span,
                            req_flags[0] ? " " : "",
                            req_flags);
@@ -20616,7 +20616,7 @@ decode_again:
             j->stats.ttft_s = ttft_seconds;
             server_log(
                 DS4_LOG_GENERATION,
-                "jucee-engine: %s ctx=%s%s%s TTFT(first generated token)=%.3fs | draft/scorer=%.3fs | %s %s target prefill=%.3fs | first target token=%.3fs | other=%.3fs | prompt raw=%d evaluated=%d | disk rows waited=%.3fs",
+                "orchard-engine: %s ctx=%s%s%s TTFT(first generated token)=%.3fs | draft/scorer=%.3fs | %s %s target prefill=%.3fs | first target token=%.3fs | other=%.3fs | prompt raw=%d evaluated=%d | disk rows waited=%.3fs",
                 j->req.kind == REQ_CHAT ? "chat" : "completion",
                 ctx_span,
                 req_flags[0] ? " " : "",
@@ -20645,7 +20645,7 @@ decode_again:
             }
             if (protocol_incomplete) {
                 server_log(DS4_LOG_WARNING,
-                           "jucee-engine: honoring stop token after %d tokens of stop masking with an open %s still unresolved token=%d",
+                           "orchard-engine: honoring stop token after %d tokens of stop masking with an open %s still unresolved token=%d",
                            masked_stop_since >= 0 ?
                                completion - masked_stop_since : 0,
                            thinking.inside ? "reasoning block"
@@ -20803,7 +20803,7 @@ decode_again:
                     rejected_masked_stop = true;
                     stop_decode = true;
                     server_log(DS4_LOG_WARNING,
-                               "jucee-engine: rejected stop token while stop masking is active token=%d masked_tokens=%d budget=%d",
+                               "orchard-engine: rejected stop token while stop masking is active token=%d masked_tokens=%d budget=%d",
                                token,
                                masked_stop_since >= 0 ?
                                    completion - masked_stop_since : 0,
@@ -20814,7 +20814,7 @@ decode_again:
                 } else {
                     if (now_incomplete)
                         server_log(DS4_LOG_WARNING,
-                                   "jucee-engine: honoring stop token after %d tokens of stop masking with an open %s still unresolved token=%d",
+                                   "orchard-engine: honoring stop token after %d tokens of stop masking with an open %s still unresolved token=%d",
                                    masked_stop_since >= 0 ?
                                        completion - masked_stop_since : 0,
                                    thinking.inside ? "reasoning block"
@@ -20929,7 +20929,7 @@ decode_again:
                         finish = "tool_calls";
                         stop_decode = true;
                         server_log(DS4_LOG_WARNING,
-                                   "jucee-engine: chat ctx=%s%s%s recovered a complete tool call from unclosed reasoning after %d generated tokens",
+                                   "orchard-engine: chat ctx=%s%s%s recovered a complete tool call from unclosed reasoning after %d generated tokens",
                                    ctx_span,
                                    req_flags[0] ? " " : "",
                                    req_flags,
@@ -20959,7 +20959,7 @@ decode_again:
                     if (orphan_end && !saw_orphan_tool_end) {
                         saw_orphan_tool_end = true;
                         server_log(DS4_LOG_WARNING,
-                                   "jucee-engine: chat ctx=%s%s%s noted orphan tool-call end marker after %d generated tokens",
+                                   "orchard-engine: chat ctx=%s%s%s noted orphan tool-call end marker after %d generated tokens",
                                    ctx_span,
                                    req_flags[0] ? " " : "",
                                    req_flags,
@@ -20998,7 +20998,7 @@ decode_again:
                     finish = "tool_calls";
                     stop_decode = true;
                     server_log(DS4_LOG_WARNING,
-                               "jucee-engine: chat ctx=%s%s%s stopped a reasoning/Markdown loop and recovered its repeated validated tool call after %d generated tokens",
+                               "orchard-engine: chat ctx=%s%s%s stopped a reasoning/Markdown loop and recovered its repeated validated tool call after %d generated tokens",
                                ctx_span,
                                req_flags[0] ? " " : "",
                                req_flags,
@@ -21017,7 +21017,7 @@ decode_again:
                         if (j->req.stream) stream_error_sent = sse_error_event(j->fd, &j->req, err);
                     }
                     server_log(DS4_LOG_WARNING,
-                               "jucee-engine: chat ctx=%s%s%s stopped repetitive generation after %d generated tokens (thinking=%d) %s",
+                               "orchard-engine: chat ctx=%s%s%s stopped repetitive generation after %d generated tokens (thinking=%d) %s",
                                ctx_span,
                                req_flags[0] ? " " : "",
                                req_flags,
@@ -21105,7 +21105,7 @@ decode_again:
     }
     server_generation_leave(s, slot);
     if (j->req.logits_digest)
-        server_log(DS4_LOG_GENERATION, "jucee-engine: %s logits digest %016llx over %d sampled steps in slot %d", id,
+        server_log(DS4_LOG_GENERATION, "orchard-engine: %s logits digest %016llx over %d sampled steps in slot %d", id,
                    (unsigned long long)logits_digest, logits_digest_steps, slot->id);
 
     if (tool_commit_deferred && strcmp(finish, "error") != 0 &&
@@ -21121,7 +21121,7 @@ decode_again:
             saw_tool_end = false;
             if (!strcmp(finish, "tool_calls")) finish = "stop";
             server_log(DS4_LOG_WARNING,
-                       "jucee-engine: chat ctx=%s%s%s tool block followed by %zu bytes of text: treating it as quoted protocol text, not a call",
+                       "orchard-engine: chat ctx=%s%s%s tool block followed by %zu bytes of text: treating it as quoted protocol text, not a call",
                        ctx_span,
                        req_flags[0] ? " " : "",
                        req_flags,
@@ -21184,7 +21184,7 @@ decode_again:
         saw_tool_start && !saw_tool_end && strcmp(finish, "error") != 0)
     {
         server_log(DS4_LOG_WARNING,
-                   "jucee-engine: incomplete %s tool call: stop=%s token=%d generated=%d limit=%d room=%d",
+                   "orchard-engine: incomplete %s tool call: stop=%s token=%d generated=%d limit=%d room=%d",
                    server_model_syntax_label(j->req.model_syntax),
                    stop_detail, stop_token, completion, max_tokens, room);
         trace_event(s, trace_id, "incomplete tool call: stop=%s token=%d generated=%d limit=%d room=%d",
@@ -21228,7 +21228,7 @@ decode_again:
                 saw_tool_end = true;
                 completed_truncation = true;
                 server_log(DS4_LOG_WARNING,
-                           "jucee-engine: chat ctx=%s%s%s repaired unterminated tool call (%d calls recovered)",
+                           "orchard-engine: chat ctx=%s%s%s repaired unterminated tool call (%d calls recovered)",
                            ctx_span,
                            req_flags[0] ? " " : "",
                            req_flags,
@@ -21243,7 +21243,7 @@ decode_again:
                 int recovery_tokens = 0;
                 char recovery_err[160] = {0};
                 server_log(DS4_LOG_WARNING,
-                           "jucee-engine: chat ctx=%s%s%s unterminated tool call; continuing with model-visible tool error",
+                           "orchard-engine: chat ctx=%s%s%s unterminated tool call; continuing with model-visible tool error",
                            ctx_span,
                            req_flags[0] ? " " : "",
                            req_flags);
@@ -21258,7 +21258,7 @@ decode_again:
                     dsml_recovery_attempted = true;
                     recovery_completion += completion;
                     server_log(DS4_LOG_GENERATION,
-                               "jucee-engine: chat ctx=%s%s%s tool-error continuation appended %d tokens",
+                               "orchard-engine: chat ctx=%s%s%s tool-error continuation appended %d tokens",
                                ctx_span,
                                req_flags[0] ? " " : "",
                                req_flags,
@@ -21295,7 +21295,7 @@ decode_again:
         int recovery_tokens = 0;
         char recovery_err[160] = {0};
         server_log(DS4_LOG_WARNING,
-                   "jucee-engine: chat ctx=%s%s%s orphan tool-call end marker; continuing with model-visible tool error",
+                   "orchard-engine: chat ctx=%s%s%s orphan tool-call end marker; continuing with model-visible tool error",
                    ctx_span,
                    req_flags[0] ? " " : "",
                    req_flags);
@@ -21310,7 +21310,7 @@ decode_again:
             dsml_recovery_attempted = true;
             recovery_completion += completion;
             server_log(DS4_LOG_GENERATION,
-                       "jucee-engine: chat ctx=%s%s%s tool-error continuation appended %d tokens",
+                       "orchard-engine: chat ctx=%s%s%s tool-error continuation appended %d tokens",
                        ctx_span,
                        req_flags[0] ? " " : "",
                        req_flags,
@@ -21407,7 +21407,7 @@ decode_again:
                 char recovery_err[160] = {0};
                 const char *detail = err[0] ? err : "invalid tool call";
                 server_log(DS4_LOG_WARNING,
-                           "jucee-engine: chat ctx=%s%s%s invalid tool call; continuing with model-visible tool error",
+                           "orchard-engine: chat ctx=%s%s%s invalid tool call; continuing with model-visible tool error",
                            ctx_span,
                            req_flags[0] ? " " : "",
                            req_flags);
@@ -21422,7 +21422,7 @@ decode_again:
                     dsml_recovery_attempted = true;
                     recovery_completion += completion;
                     server_log(DS4_LOG_GENERATION,
-                               "jucee-engine: chat ctx=%s%s%s tool-error continuation appended %d tokens",
+                               "orchard-engine: chat ctx=%s%s%s tool-error continuation appended %d tokens",
                                ctx_span,
                                req_flags[0] ? " " : "",
                                req_flags,
@@ -21454,7 +21454,7 @@ decode_again:
                 }
                 size_t text_snippet_len = text.len > 300 ? 300 : text.len;
                 server_log(DS4_LOG_WARNING,
-                           "jucee-engine: chat ctx=%s%s%s invalid tool call returned as assistant text finish=%s error=%s [text_len=%zu saw_start=%d saw_end=%d text_snippet: %.*s]",
+                           "orchard-engine: chat ctx=%s%s%s invalid tool call returned as assistant text finish=%s error=%s [text_len=%zu saw_start=%d saw_end=%d text_snippet: %.*s]",
                            ctx_span,
                            req_flags[0] ? " " : "",
                            req_flags,
@@ -21466,7 +21466,7 @@ decode_again:
                            (int)text_snippet_len,
                            text.ptr ? text.ptr : "(null)");
                 server_log(DS4_LOG_WARNING,
-                           "jucee-engine: chat ctx=%s%s%s invalid tool call dsml_snippet: %.*s",
+                           "orchard-engine: chat ctx=%s%s%s invalid tool call dsml_snippet: %.*s",
                            ctx_span,
                            req_flags[0] ? " " : "",
                            req_flags,
@@ -21490,7 +21490,7 @@ decode_again:
             }
             size_t text_snippet_len = text.len > 300 ? 300 : text.len;
             server_log(DS4_LOG_WARNING,
-                       "jucee-engine: chat ctx=%s%s%s tool call error finish=%s error=%s [text_len=%zu saw_start=%d saw_end=%d text_snippet: %.*s]",
+                       "orchard-engine: chat ctx=%s%s%s tool call error finish=%s error=%s [text_len=%zu saw_start=%d saw_end=%d text_snippet: %.*s]",
                        ctx_span,
                        req_flags[0] ? " " : "",
                        req_flags,
@@ -21502,7 +21502,7 @@ decode_again:
                        (int)text_snippet_len,
                        text.ptr ? text.ptr : "(null)");
             server_log(DS4_LOG_WARNING,
-                       "jucee-engine: chat ctx=%s%s%s tool call error dsml_snippet: %.*s",
+                       "orchard-engine: chat ctx=%s%s%s tool call error dsml_snippet: %.*s",
                        ctx_span,
                        req_flags[0] ? " " : "",
                        req_flags,
@@ -21714,7 +21714,7 @@ decode_again:
         snprintf(err, sizeof(err), "client disconnected");
         request_live_state_clear_keep_checkpoint(s, slot);
         server_log(DS4_LOG_DEFAULT,
-                   "jucee-engine: %s ctx=%s%s%s client disconnected",
+                   "orchard-engine: %s ctx=%s%s%s client disconnected",
                    j->req.kind == REQ_CHAT ? "chat" : "completion",
                    ctx_span,
                    req_flags[0] ? " " : "",
@@ -21734,12 +21734,12 @@ decode_again:
     if (!job_cancelled(j))
         spec_visible_clear_failed_generation(s, slot, final_finish);
     if (draft_steps > 0) {
-        server_log(DS4_LOG_GENERATION, "jucee-engine: %s ctx=%s drafts steps=%d accepted=%d%s",
+        server_log(DS4_LOG_GENERATION, "orchard-engine: %s ctx=%s drafts steps=%d accepted=%d%s",
                    j->req.kind == REQ_CHAT ? "chat" : "completion", ctx_span,
                    draft_steps, draft_kept, draft_counts);
     }
     if (joined_steps > 0)
-        server_log(DS4_LOG_GENERATION, "jucee-engine: %s ctx=%s batched steps=%d",
+        server_log(DS4_LOG_GENERATION, "orchard-engine: %s ctx=%s batched steps=%d",
                    j->req.kind == REQ_CHAT ? "chat" : "completion", ctx_span, joined_steps);
     char termination[96] = {0};
     if (!strcmp(final_finish, "stop") && decoder_stop) {
@@ -21756,7 +21756,7 @@ decode_again:
                   saw_tool_end);
         if (!strcmp(final_finish, "error") && err[0]) {
             server_log(DS4_LOG_GENERATION,
-                       "jucee-engine: chat ctx=%s gen=%d%s%s finish=%s%s error=\"%s\" %.3fs",
+                       "orchard-engine: chat ctx=%s gen=%d%s%s finish=%s%s error=\"%s\" %.3fs",
                        ctx_span,
                        completion,
                        flags[0] ? " " : "",
@@ -21767,7 +21767,7 @@ decode_again:
                        now_sec() - request_t0);
         } else {
             server_log(DS4_LOG_GENERATION,
-                       "jucee-engine: chat ctx=%s gen=%d%s%s finish=%s%s %.3fs",
+                       "orchard-engine: chat ctx=%s gen=%d%s%s finish=%s%s %.3fs",
                        ctx_span,
                        completion,
                        flags[0] ? " " : "",
@@ -21786,7 +21786,7 @@ decode_again:
                   false);
         if (!strcmp(final_finish, "error") && err[0]) {
             server_log(DS4_LOG_GENERATION,
-                       "jucee-engine: %s ctx=%s gen=%d%s%s finish=%s%s error=\"%s\" %.3fs",
+                       "orchard-engine: %s ctx=%s gen=%d%s%s finish=%s%s error=\"%s\" %.3fs",
                        j->req.kind == REQ_CHAT ? "chat" : "completion",
                        ctx_span,
                        completion,
@@ -21798,7 +21798,7 @@ decode_again:
                        now_sec() - request_t0);
         } else {
             server_log(DS4_LOG_GENERATION,
-                       "jucee-engine: %s ctx=%s gen=%d%s%s finish=%s%s %.3fs",
+                       "orchard-engine: %s ctx=%s gen=%d%s%s finish=%s%s %.3fs",
                        j->req.kind == REQ_CHAT ? "chat" : "completion",
                        ctx_span,
                        completion,
@@ -21951,7 +21951,7 @@ static void score_job_inner(server *s, server_slot *slot, job *j) {
     const double seconds = now_sec() - t0;
     if (scored < r->score.len) {
         server_log(DS4_LOG_DEFAULT,
-                   "jucee-engine: score ctx=0..%d:%d stopped at token %d of %d: %s",
+                   "orchard-engine: score ctx=0..%d:%d stopped at token %d of %d: %s",
                    r->prompt.len, r->prompt.len, scored, r->score.len, err);
         http_error(j->fd, s->enable_cors, 500, err[0] ? err : "scoring failed");
         buf_free(&b);
@@ -21959,7 +21959,7 @@ static void score_job_inner(server *s, server_slot *slot, job *j) {
         return;
     }
     server_log(DS4_LOG_DEFAULT,
-               "jucee-engine: score ctx=0..%d:%d continuation=%d tokens nll=%.4f mean=%.4f prefill=%.3fs total=%.3fs",
+               "orchard-engine: score ctx=0..%d:%d continuation=%d tokens nll=%.4f mean=%.4f prefill=%.3fs total=%.3fs",
                r->prompt.len, r->prompt.len, scored, nll, scored ? nll / scored : 0.0,
                prefill_seconds, seconds);
     buf out = {0};
@@ -21990,7 +21990,7 @@ static void generate_job(server *s, server_slot *slot, job *j) {
     pthread_mutex_unlock(&j->mu);
     const double waited = j->queued_at > 0.0 ? now_sec() - j->queued_at : 0.0;
     if (waited >= QUEUED_SAY_SEC)
-        server_log(DS4_LOG_GENERATION, "jucee-engine: a request waited %.1f s for a session to be free", waited);
+        server_log(DS4_LOG_GENERATION, "orchard-engine: a request waited %.1f s for a session to be free", waited);
     pthread_mutex_lock(&s->model_mu);
     slot->running = j;
     pthread_mutex_unlock(&s->model_mu);
@@ -22356,7 +22356,7 @@ static bool read_http_request(int fd, http_request *r, bool restore_route_scope)
 
     header_value(b.ptr, (size_t)hend, "X-Request-Id", r->request_id, sizeof(r->request_id));
     char timings_header[16] = "";
-    r->wants_timings = header_value(b.ptr, (size_t)hend, "X-Jucee-Timings", timings_header,
+    r->wants_timings = header_value(b.ptr, (size_t)hend, "X-Orchard-Timings", timings_header,
                                     sizeof(timings_header)) && strcmp(timings_header, "0") != 0;
     long clen = content_length(b.ptr, (size_t)hend);
     if (clen < 0 || (size_t)clen > max_body) goto fail;
@@ -22614,7 +22614,7 @@ static bool job_waiting_say(server *s, job *j) {
     const double since = j->waiting_said_at > 0.0 ? j->waiting_said_at : j->queued_at;
     if (now - since < QUEUED_SAY_SEC) return true;
     if (j->waiting_said_at <= 0.0)
-        server_log(DS4_LOG_GENERATION, "jucee-engine: a request is waiting for a session: all %d are busy",
+        server_log(DS4_LOG_GENERATION, "orchard-engine: a request is waiting for a session: all %d are busy",
                    s->slot_count);
     j->waiting_said_at = now;
     if (!j->req.stream || j->req.score.len) return true;
@@ -22843,7 +22843,7 @@ static int parse_int_arg(const char *s, const char *opt) {
     char *end = NULL;
     long v = strtol(s, &end, 10);
     if (!s[0] || *end || v <= 0 || v > INT_MAX) {
-        server_log(DS4_LOG_DEFAULT, "jucee-engine: invalid value for %s: %s", opt, s);
+        server_log(DS4_LOG_DEFAULT, "orchard-engine: invalid value for %s: %s", opt, s);
         exit(2);
     }
     return (int)v;
@@ -22853,7 +22853,7 @@ static int parse_nonneg_int_arg(const char *s, const char *opt) {
     char *end = NULL;
     long v = strtol(s, &end, 10);
     if (!s[0] || *end || v < 0 || v > INT_MAX) {
-        server_log(DS4_LOG_DEFAULT, "jucee-engine: invalid value for %s: %s", opt, s);
+        server_log(DS4_LOG_DEFAULT, "orchard-engine: invalid value for %s: %s", opt, s);
         exit(2);
     }
     return (int)v;
@@ -22863,7 +22863,7 @@ static float parse_float_arg(const char *s, const char *opt, float minv, float m
     char *end = NULL;
     float v = strtof(s, &end);
     if (!s[0] || *end || v < minv || v > maxv) {
-        server_log(DS4_LOG_DEFAULT, "jucee-engine: invalid value for %s: %s", opt, s);
+        server_log(DS4_LOG_DEFAULT, "orchard-engine: invalid value for %s: %s", opt, s);
         exit(2);
     }
     return v;
@@ -22899,7 +22899,7 @@ static uint64_t parse_size_arg(const char *s, const char *opt) {
     uint64_t v = 0;
     if (!size_bytes_parse(s, &v)) {
         server_log(DS4_LOG_DEFAULT,
-                   "jucee-engine: invalid size for %s: %s (write it as 512MB or 5GB)",
+                   "orchard-engine: invalid size for %s: %s (write it as 512MB or 5GB)",
                    opt, s ? s : "");
         exit(2);
     }
@@ -22908,7 +22908,7 @@ static uint64_t parse_size_arg(const char *s, const char *opt) {
 
 static const char *need_arg(int *i, int argc, char **argv, const char *opt) {
     if (*i + 1 >= argc) {
-        server_log(DS4_LOG_DEFAULT, "jucee-engine: missing value for %s", opt);
+        server_log(DS4_LOG_DEFAULT, "orchard-engine: missing value for %s", opt);
         exit(2);
     }
     return argv[++(*i)];
@@ -23002,7 +23002,7 @@ static uint64_t parse_ceiling_bytes_arg(const char *arg, const char *v, uint64_t
     errno = 0;
     const unsigned long long n = strtoull(v, &end, 10);
     if (errno != 0 || !end || *end || v[0] < '0' || v[0] > '9' || n == 0 || n > UINT64_MAX / unit) {
-        server_log(DS4_LOG_DEFAULT, "jucee-engine: %s must be a positive whole number of %s",
+        server_log(DS4_LOG_DEFAULT, "orchard-engine: %s must be a positive whole number of %s",
                    arg, unit == 1 ? "bytes" : "MiB");
         exit(2);
     }
@@ -23013,7 +23013,7 @@ static void log_context_memory(ds4_engine *engine, ds4_backend backend, int ctx_
                                int session_count) {
     const ds4_context_memory m = ds4_engine_session_memory(engine, ctx_size);
     server_log(DS4_LOG_DEFAULT,
-               "jucee-engine: context buffers %.2f MiB (ctx=%d, backend=%s, prefill_chunk=%u, raw_kv_rows=%u, compressed_kv_rows=%u)",
+               "orchard-engine: context buffers %.2f MiB (ctx=%d, backend=%s, prefill_chunk=%u, raw_kv_rows=%u, compressed_kv_rows=%u)",
                (double)m.total_bytes / (1024.0 * 1024.0),
                ctx_size,
                ds4_backend_name(backend),
@@ -23026,7 +23026,7 @@ static void log_context_memory(ds4_engine *engine, ds4_backend backend, int ctx_
         const uint64_t workspace = shares_workspace ? m.shared_scratch_bytes : 0;
         const double further = (double)server_further_session_bytes(&m, shares_workspace);
         server_log(DS4_LOG_DEFAULT,
-                   "jucee-engine: %d resident sessions request %.2f GiB of context buffers: "
+                   "orchard-engine: %d resident sessions request %.2f GiB of context buffers: "
                    "%.2f GiB for the first and %.2f GiB for each further one%s",
                    session_count,
                    ((double)m.total_bytes + further * (double)(session_count - 1)) / gib,
@@ -23078,8 +23078,8 @@ static void usage(FILE *fp, const char *topic) {
 static ds4_backend parse_backend_arg(const char *s, const char *arg) {
     if (!strcmp(s, "metal")) return DS4_BACKEND_METAL;
     if (!strcmp(s, "cpu")) return DS4_BACKEND_CPU;
-    server_log(DS4_LOG_DEFAULT, "jucee-engine: invalid %s value: %s", arg, s);
-    server_log(DS4_LOG_DEFAULT, "jucee-engine: valid server backends are: metal, cpu");
+    server_log(DS4_LOG_DEFAULT, "orchard-engine: invalid %s value: %s", arg, s);
+    server_log(DS4_LOG_DEFAULT, "orchard-engine: valid server backends are: metal, cpu");
     exit(2);
 }
 
@@ -23132,7 +23132,7 @@ static server_config parse_options(int argc, char **argv) {
                                    sizeof(dist_parse_err));
         if (dist_parse == DS4_DIST_CLI_ERROR) {
             server_log(DS4_LOG_DEFAULT,
-                       "jucee-engine: %s",
+                       "orchard-engine: %s",
                        dist_parse_err[0] ? dist_parse_err : "invalid distributed option");
             exit(2);
         }
@@ -23149,7 +23149,7 @@ static server_config parse_options(int argc, char **argv) {
                                  sizeof(tp_parse_err));
         if (tp_parse == DS4_TP_CLI_ERROR) {
             server_log(DS4_LOG_DEFAULT,
-                       "jucee-engine: %s",
+                       "orchard-engine: %s",
                        tp_parse_err[0] ? tp_parse_err :
                        "invalid tensor-parallel option");
             exit(2);
@@ -23163,7 +23163,7 @@ static server_config parse_options(int argc, char **argv) {
                                            spec_parse_err,
                                            sizeof(spec_parse_err));
         if (spec_parse == DS4_SPEC_PREFILL_CLI_ERROR) {
-            server_log(DS4_LOG_DEFAULT, "jucee-engine: %s",
+            server_log(DS4_LOG_DEFAULT, "orchard-engine: %s",
                        spec_parse_err[0] ? spec_parse_err :
                                            "invalid speculative prefill option");
             exit(2);
@@ -23272,7 +23272,7 @@ static server_config parse_options(int argc, char **argv) {
             if (!ds4_parse_streaming_cache_experts_arg(
                     need_arg(&i, argc, argv, arg), &experts, &bytes)) {
                 server_log(DS4_LOG_DEFAULT,
-                           "jucee-engine: --ssd-streaming-cache-experts must be a positive count or <number>GB");
+                           "orchard-engine: --ssd-streaming-cache-experts must be a positive count or <number>GB");
                 exit(2);
             }
             c.engine.ssd_streaming_cache_experts = experts;
@@ -23285,7 +23285,7 @@ static server_config parse_options(int argc, char **argv) {
             int v = parse_int_arg(need_arg(&i, argc, argv, arg), arg);
             if (v <= 0) {
                 server_log(DS4_LOG_DEFAULT,
-                           "jucee-engine: --ssd-streaming-preload-experts must be positive");
+                           "orchard-engine: --ssd-streaming-preload-experts must be positive");
                 exit(2);
             }
             c.engine.ssd_streaming_preload_experts = (uint32_t)v;
@@ -23309,21 +23309,21 @@ static server_config parse_options(int argc, char **argv) {
             if (!ds4_parse_gib_arg(need_arg(&i, argc, argv, arg),
                                    &c.engine.simulate_used_memory_bytes)) {
                 server_log(DS4_LOG_DEFAULT,
-                           "jucee-engine: --simulate-used-memory must be a positive GiB value, e.g. 64GB");
+                           "orchard-engine: --simulate-used-memory must be a positive GiB value, e.g. 64GB");
                 exit(2);
             }
         } else if (!strcmp(arg, "--prefill-chunk")) {
             int v = parse_int_arg(need_arg(&i, argc, argv, arg), arg);
             if (v <= 0) {
                 server_log(DS4_LOG_DEFAULT,
-                           "jucee-engine: --prefill-chunk must be positive");
+                           "orchard-engine: --prefill-chunk must be positive");
                 exit(2);
             }
             c.engine.prefill_chunk = (uint32_t)v;
         } else if (!strcmp(arg, "--power")) {
             c.engine.power_percent = parse_int_arg(need_arg(&i, argc, argv, arg), arg);
             if (c.engine.power_percent < 1 || c.engine.power_percent > 100) {
-                server_log(DS4_LOG_DEFAULT, "jucee-engine: --power must be between 1 and 100");
+                server_log(DS4_LOG_DEFAULT, "orchard-engine: --power must be between 1 and 100");
                 exit(2);
             }
         } else if (!strcmp(arg, "--dir-steering-file")) {
@@ -23344,7 +23344,7 @@ static server_config parse_options(int argc, char **argv) {
             char *end = NULL;
             const unsigned long mask = strtoul(val, &end, 0);
             if (!val[0] || (end && *end) || mask > 3ul) {
-                server_log(DS4_LOG_DEFAULT, "jucee-engine: --tp-engram-local-mask expects 0..3");
+                server_log(DS4_LOG_DEFAULT, "orchard-engine: --tp-engram-local-mask expects 0..3");
                 exit(2);
             }
             c.engine.tp_engram_local_mask_set = true;
@@ -23358,7 +23358,7 @@ static server_config parse_options(int argc, char **argv) {
         } else {
             printf("{\"v\":1,\"t\":\"refused_option\",\"option\":\"%s\"}\n", arg);
             fflush(stdout);
-            server_log(DS4_LOG_DEFAULT, "jucee-engine: unknown option: %s", arg);
+            server_log(DS4_LOG_DEFAULT, "orchard-engine: unknown option: %s", arg);
             usage(stderr, NULL);
             exit(2);
         }
@@ -23367,7 +23367,7 @@ static server_config parse_options(int argc, char **argv) {
         c.kv_cache.cold_max_tokens < c.kv_cache.min_tokens)
     {
         server_log(DS4_LOG_DEFAULT,
-                   "jucee-engine: --kv-cache-cold-max-tokens must be 0 or >= --kv-cache-min-tokens");
+                   "orchard-engine: --kv-cache-cold-max-tokens must be 0 or >= --kv-cache-min-tokens");
         exit(2);
     }
     if (c.engine.directional_steering_file && !directional_steering_scale_set) {
@@ -23378,7 +23378,7 @@ static server_config parse_options(int argc, char **argv) {
                                           &c.engine.distributed,
                                           tp_err,
                                           sizeof(tp_err))) {
-        server_log(DS4_LOG_DEFAULT, "jucee-engine: %s", tp_err);
+        server_log(DS4_LOG_DEFAULT, "orchard-engine: %s", tp_err);
         exit(2);
     }
     char dist_err[256];
@@ -23386,18 +23386,18 @@ static server_config parse_options(int argc, char **argv) {
                                         &c.engine,
                                         dist_err,
                                         sizeof(dist_err)) != 0) {
-        server_log(DS4_LOG_DEFAULT, "jucee-engine: %s", dist_err);
+        server_log(DS4_LOG_DEFAULT, "orchard-engine: %s", dist_err);
         exit(2);
     }
     if (!ds4_tp_validate_engine_options(&c.engine,
                                         tp_err,
                                         sizeof(tp_err))) {
-        server_log(DS4_LOG_DEFAULT, "jucee-engine: %s", tp_err);
+        server_log(DS4_LOG_DEFAULT, "orchard-engine: %s", tp_err);
         exit(2);
     }
     if (c.engine.tp.role == DS4_TP_WORKER) {
         server_log(DS4_LOG_DEFAULT,
-                   "jucee-engine: --role worker is a serving mode; start tensor-parallel workers with ./ds4");
+                   "orchard-engine: --role worker is a serving mode; start tensor-parallel workers with ./ds4");
         exit(2);
     }
     if (c.spec_prefill.enabled) {
@@ -23405,7 +23405,7 @@ static server_config parse_options(int argc, char **argv) {
         ds4_spec_prefill_resolve_paths(&c.spec_prefill);
         if (!c.spec_prefill.enabled)
             server_log(DS4_LOG_WARNING,
-                       "jucee-engine: no speculative prefill backend is available "
+                       "orchard-engine: no speculative prefill backend is available "
                        "(missing draft model or CPU build); feature disabled");
         else {
             char spec_tok[512] = "";
@@ -23413,13 +23413,13 @@ static server_config parse_options(int argc, char **argv) {
                                                  c.engine.model_path,
                                                  spec_tok, sizeof spec_tok)) {
                 server_log(DS4_LOG_DEFAULT,
-                           "jucee-engine: speculative prefill refused: %s",
+                           "orchard-engine: speculative prefill refused: %s",
                            spec_tok);
                 exit(2);
             }
             if (spec_tok[0])
                 server_log(DS4_LOG_DEFAULT,
-                           "jucee-engine: speculative prefill: %s", spec_tok);
+                           "orchard-engine: speculative prefill: %s", spec_tok);
         }
     }
     const char *exact_env = getenv("DS4_MTP_EXACT_SAMPLING");
@@ -23553,7 +23553,7 @@ int main(int argc, char **argv) {
     ds4_status_open(status_kind);
     if (status_kind == DS4_STATUS_KIND_COORDINATOR) ds4_status_hold_serving(true);
     if (cfg.chdir_path && chdir(cfg.chdir_path) != 0) {
-        server_log(DS4_LOG_DEFAULT, "jucee-engine: failed to chdir to %s: %s",
+        server_log(DS4_LOG_DEFAULT, "orchard-engine: failed to chdir to %s: %s",
                    cfg.chdir_path, strerror(errno));
         return 1;
     }
@@ -23581,7 +23581,7 @@ int main(int argc, char **argv) {
     if (cfg.helper_serve) {
         if (!server_helper_spec(cfg.helper_serve, helper_serve_host, sizeof(helper_serve_host),
                                 &helper_serve_opt.port, &helper_serve_opt.layer_start, &helper_serve_opt.first)) {
-            server_log(DS4_LOG_DEFAULT, "jucee-engine: --co-prefill-serve takes HOST:PORT:[START:]FIRST_LAYER, not %s",
+            server_log(DS4_LOG_DEFAULT, "orchard-engine: --co-prefill-serve takes HOST:PORT:[START:]FIRST_LAYER, not %s",
                        cfg.helper_serve);
             exit(2);
         }
@@ -23595,7 +23595,7 @@ int main(int argc, char **argv) {
     for (uint32_t hi = 0; hi < cfg.helper_count; hi++) {
         if (!server_helper_spec(cfg.helpers[hi], helper_hosts[hi], sizeof(helper_hosts[hi]),
                                 &helper_opts[hi].port, &helper_opts[hi].layer_start, &helper_opts[hi].first)) {
-            server_log(DS4_LOG_DEFAULT, "jucee-engine: --co-prefill takes HOST:PORT:[START:]FIRST_LAYER, not %s",
+            server_log(DS4_LOG_DEFAULT, "orchard-engine: --co-prefill takes HOST:PORT:[START:]FIRST_LAYER, not %s",
                        cfg.helpers[hi]);
             exit(2);
         }
@@ -23628,14 +23628,14 @@ int main(int argc, char **argv) {
         if (allowed != 0 &&
             (int)allowed != cfg.spec_prefill.draft_context) {
             server_log(DS4_LOG_DEFAULT,
-                       "jucee-engine: speculative prefill draft window capped "
+                       "orchard-engine: speculative prefill draft window capped "
                        "at %u tokens of %d by the memory guard; longer "
                        "prompts prefill without it",
                        allowed, cfg.spec_prefill.draft_context);
             cfg.spec_prefill.draft_context = (int)allowed;
         } else if (allowed == 0) {
             server_log(DS4_LOG_DEFAULT,
-                       "jucee-engine: speculative prefill disabled by the "
+                       "orchard-engine: speculative prefill disabled by the "
                        "memory guard: the draft's runtime would not fit "
                        "beside the rest of the launch");
             cfg.spec_prefill.enabled = false;
@@ -23652,7 +23652,7 @@ int main(int argc, char **argv) {
         signal(SIGTERM, SIG_DFL);
         char helper_err[512] = "";
         const int rc = ds4_helper_serve(engine, &helper_serve_opt, cfg.ctx_size, helper_err, sizeof(helper_err));
-        if (rc != 0) server_log(DS4_LOG_DEFAULT, "jucee-engine: %s", helper_err);
+        if (rc != 0) server_log(DS4_LOG_DEFAULT, "orchard-engine: %s", helper_err);
         ds4_engine_close(engine);
         return rc;
     }
@@ -23662,7 +23662,7 @@ int main(int argc, char **argv) {
         char helper_err[512] = "";
         if (ds4_helper_chain_connect(&helper, engine, helper_opts, cfg.helper_count,
                                      helper_err, sizeof(helper_err)) != 0) {
-            server_log(DS4_LOG_DEFAULT, "jucee-engine: no co-prefill helper (%s); this machine runs every layer", helper_err);
+            server_log(DS4_LOG_DEFAULT, "orchard-engine: no co-prefill helper (%s); this machine runs every layer", helper_err);
         } else {
             ds4_engine_set_prefill_helper(engine, server_prefill_helper, helper);
         }
@@ -23701,7 +23701,7 @@ int main(int argc, char **argv) {
         if (!ds4_tp_create(&tp_leader, &cfg.engine.tp, &tp_id,
                            tp_err, sizeof(tp_err))) {
             ds4_status_failed("tp-connect", tp_err);
-            server_log(DS4_LOG_DEFAULT, "jucee-engine: %s", tp_err);
+            server_log(DS4_LOG_DEFAULT, "orchard-engine: %s", tp_err);
             ds4_tp_free(tp_leader);
             ds4_engine_close(engine);
             return 1;
@@ -23710,7 +23710,7 @@ int main(int argc, char **argv) {
         if (!ds4_engine_tp_bind(engine, tp_leader,
                                 tp_err, sizeof(tp_err))) {
             ds4_status_failed("tp-bind", tp_err);
-            server_log(DS4_LOG_DEFAULT, "jucee-engine: %s", tp_err);
+            server_log(DS4_LOG_DEFAULT, "orchard-engine: %s", tp_err);
             ds4_tp_free(tp_leader);
             ds4_engine_close(engine);
             return 1;
@@ -23719,7 +23719,7 @@ int main(int argc, char **argv) {
 
     int slot_count = cfg.batched_sessions > 0 ? cfg.batched_sessions : 1;
     if (cfg.batched_sessions > 0 && (int)ds4_engine_session_count(engine) < slot_count) {
-        server_log(DS4_LOG_DEFAULT, "jucee-engine: batched sessions: %d asked, %u fit on this machine",
+        server_log(DS4_LOG_DEFAULT, "orchard-engine: batched sessions: %d asked, %u fit on this machine",
                    slot_count, ds4_engine_session_count(engine));
         slot_count = (int)ds4_engine_session_count(engine);
     }
@@ -23748,7 +23748,7 @@ int main(int argc, char **argv) {
     s.batch_plain_from = cfg.batch_plain_from;
     if (s.batch_plain_from > 0)
         server_log(DS4_LOG_DEFAULT,
-                   "jucee-engine: a batch of %d rows or more steps every row plain, its drafts dropped",
+                   "orchard-engine: a batch of %d rows or more steps every row plain, its drafts dropped",
                    s.batch_plain_from);
     s.mixed_prefill_quantum = cfg.mixed_prefill_quantum;
     s.last_prefill_slot = slot_count - 1;
@@ -23756,7 +23756,7 @@ int main(int argc, char **argv) {
     s.disable_exact_dsml_tool_replay = cfg.disable_exact_dsml_tool_replay;
     if (cfg.image_cache_bytes > SIZE_MAX) {
         server_log(DS4_LOG_DEFAULT,
-                   "jucee-engine: --image-cache exceeds this build's address space");
+                   "orchard-engine: --image-cache exceeds this build's address space");
         ds4_engine_close(engine);
         ds4_tp_free(tp_leader);
         return 2;
@@ -23765,7 +23765,7 @@ int main(int argc, char **argv) {
     s.spec_prefill = cfg.spec_prefill;
     if (s.spec_prefill.enabled && ds4_engine_is_mistral5(engine)) {
         server_log(DS4_LOG_WARNING,
-                   "jucee-engine: speculative prefill has no Mistral 5 syntax; feature disabled");
+                   "orchard-engine: speculative prefill has no Mistral 5 syntax; feature disabled");
         s.spec_prefill.enabled = false;
     }
     s.tool_mem.max_entries = cfg.tool_memory_max_ids;
@@ -23801,7 +23801,7 @@ int main(int argc, char **argv) {
         char why[200];
         if (!ds4_session_room((uint32_t)i, ds4_session_admit_bytes(engine, cfg.ctx_size, (uint32_t)i, session_bytes),
                               "machine", why, sizeof(why))) {
-            server_log(DS4_LOG_DEFAULT, "jucee-engine: session %d/%d: %s%s", i + 1, slot_count, why,
+            server_log(DS4_LOG_DEFAULT, "orchard-engine: session %d/%d: %s%s", i + 1, slot_count, why,
                        i ? "; the batch is the sessions made" : "");
             if (i) break;
             server_close_resources(&s);
@@ -23810,7 +23810,7 @@ int main(int argc, char **argv) {
         const uint64_t before = ds4_gpu_current_allocated_size();
         if (ds4_session_create(&slot->session, engine, cfg.ctx_size) != 0) {
             server_log(DS4_LOG_DEFAULT,
-                       "jucee-engine: failed to create %s session %d/%d%s",
+                       "orchard-engine: failed to create %s session %d/%d%s",
                        ds4_backend_name(cfg.engine.backend), i + 1, slot_count,
                        i ? "; the batch is the sessions made" : "");
             slot->session = NULL;
@@ -23826,7 +23826,7 @@ int main(int argc, char **argv) {
         }
     }
     if (made < s.slot_count) {
-        server_log(DS4_LOG_DEFAULT, "jucee-engine: batched sessions: %d asked, serving %d", s.slot_count, made);
+        server_log(DS4_LOG_DEFAULT, "orchard-engine: batched sessions: %d asked, serving %d", s.slot_count, made);
         s.slot_count = made;
         s.last_prefill_slot = made - 1;
     }
@@ -23851,7 +23851,7 @@ int main(int argc, char **argv) {
                 (kv_ceiling != cfg.engine.memory_ceiling_bytes) ? "RAM" : "memory";
             if (floor_bytes > 0) {
                 server_log(DS4_LOG_DEFAULT,
-                           "jucee-engine: KV memory cache: %.2f GiB asked, %.2f GiB fit beside the %.2f GiB this launch "
+                           "orchard-engine: KV memory cache: %.2f GiB asked, %.2f GiB fit beside the %.2f GiB this launch "
                            "plans and %.2f GiB headroom floor under its %.2f GiB %s ceiling; %s",
                            cfg.kv_mem_bytes / gib, room / gib, planned / gib, floor_bytes / gib,
                            kv_ceiling / gib, ceil_kind,
@@ -23859,7 +23859,7 @@ int main(int argc, char **argv) {
                            : room ? "the RAM KV cache keeps what fits" : "the RAM KV cache is off");
             } else {
                 server_log(DS4_LOG_DEFAULT,
-                           "jucee-engine: KV memory cache: %.2f GiB asked, %.2f GiB fit beside the %.2f GiB this launch "
+                           "orchard-engine: KV memory cache: %.2f GiB asked, %.2f GiB fit beside the %.2f GiB this launch "
                            "plans under its %.2f GiB %s ceiling; %s",
                            cfg.kv_mem_bytes / gib, room / gib, planned / gib,
                            kv_ceiling / gib, ceil_kind,
@@ -23874,10 +23874,10 @@ int main(int argc, char **argv) {
                                   cfg.kv_cache_reject_different_quant,
                                   cfg.kv_cache)) {
             server_log(DS4_LOG_WARNING,
-                       "jucee-engine: failed to enable RAM KV cache; KV checkpoints are off");
+                       "orchard-engine: failed to enable RAM KV cache; KV checkpoints are off");
         } else if (cfg.kv_disk_dir) {
             server_log(DS4_LOG_WARNING,
-                       "jucee-engine: --kv-mem-cache is set, so the disk KV cache at %s is not used",
+                       "orchard-engine: --kv-mem-cache is set, so the disk KV cache at %s is not used",
                        cfg.kv_disk_dir);
         }
     } else if (cfg.kv_disk_dir) {
@@ -23896,11 +23896,11 @@ int main(int argc, char **argv) {
     s.kv.vision_tag_bytes = (int)SERVER_IMAGE_MARKER_TEXT_BYTES;
     if (s.disable_exact_dsml_tool_replay) {
         server_log(DS4_LOG_DEFAULT,
-                   "jucee-engine: exact DSML tool replay disabled; tool history uses canonical JSON rendering");
+                   "orchard-engine: exact DSML tool replay disabled; tool history uses canonical JSON rendering");
     }
     if (s.spec_prefill.enabled) {
         server_log(DS4_LOG_DEFAULT,
-                   "jucee-engine: speculative prefill enabled backend=%s keep=%.3f batch=%d draft_ctx=%d min_bytes=%zu draft=%s",
+                   "orchard-engine: speculative prefill enabled backend=%s keep=%.3f batch=%d draft_ctx=%d min_bytes=%zu draft=%s",
                    "native-metal",
                    s.spec_prefill.keep,
                    s.spec_prefill.draft_batch,
@@ -23910,7 +23910,7 @@ int main(int argc, char **argv) {
     }
     if (cfg.engine.vision_path) {
         server_log(DS4_LOG_DEFAULT,
-                   "jucee-engine: vision embedding cache budget=%.2f MiB",
+                   "orchard-engine: vision embedding cache budget=%.2f MiB",
                    (double)s.image_cache_budget / (1024.0 * 1024.0));
     }
     if (s.batched_mode) {
@@ -23919,37 +23919,37 @@ int main(int argc, char **argv) {
             snprintf(mixed_quantum, sizeof(mixed_quantum), "%d", server_prefill_quantum_for(&s, true));
         }
         server_log(DS4_LOG_DEFAULT,
-                   "jucee-engine: batched mode enabled resident_sessions=%d prefill_quantum=whole mixed_prefill_quantum=%s decode_coalesce_us=%ld",
+                   "orchard-engine: batched mode enabled resident_sessions=%d prefill_quantum=whole mixed_prefill_quantum=%s decode_coalesce_us=%ld",
                    s.slot_count,
                    mixed_quantum,
                    server_decode_coalesce_us());
         if (ds4_engine_mtp_draft_tokens(engine) > 1 && !s.batch_spec) {
             server_log(DS4_LOG_DEFAULT,
-                       "jucee-engine: MTP speculative decoding is disabled while native session batching is active");
+                       "orchard-engine: MTP speculative decoding is disabled while native session batching is active");
         } else if (s.batch_spec && !s.qwen4_batch_mtp) {
             server_log(DS4_LOG_DEFAULT,
-                       "jucee-engine: batched mode drafts a greedy request's steps, one session at a time, "
+                       "orchard-engine: batched mode drafts a greedy request's steps, one session at a time, "
                        "and a sampled request's while it decodes alone");
         } else if (s.batch_spec && ds4_engine_mtp_exact_sampling(engine)) {
             server_log(DS4_LOG_DEFAULT,
-                       "jucee-engine: batched mode drafts a sampled request's steps while it decodes alone");
+                       "orchard-engine: batched mode drafts a sampled request's steps while it decodes alone");
         }
         if (s.batch_join_from > 0) {
             server_log(DS4_LOG_DEFAULT,
-                       "jucee-engine: batched mode steps greedy requests as rows of one native batch where that measures more tokens a second than drafting them in turn, from %d requests at once",
+                       "orchard-engine: batched mode steps greedy requests as rows of one native batch where that measures more tokens a second than drafting them in turn, from %d requests at once",
                        s.batch_join_from);
         }
     }
     if (cfg.trace_path) {
         s.trace = fopen(cfg.trace_path, "w");
         if (!s.trace) {
-            server_log(DS4_LOG_DEFAULT, "jucee-engine: failed to open trace file %s: %s",
+            server_log(DS4_LOG_DEFAULT, "orchard-engine: failed to open trace file %s: %s",
                        cfg.trace_path, strerror(errno));
             server_close_resources(&s);
             return 1;
         }
         setvbuf(s.trace, NULL, _IONBF, 0);
-        server_log(DS4_LOG_DEFAULT, "jucee-engine: tracing session to %s", cfg.trace_path);
+        server_log(DS4_LOG_DEFAULT, "orchard-engine: tracing session to %s", cfg.trace_path);
     }
 
     pthread_t worker = (pthread_t){0};
@@ -23957,7 +23957,7 @@ int main(int argc, char **argv) {
     bool decode_thread_started = false;
     if (s.batched_mode) {
         if (pthread_create(&s.decode_thread, NULL, decode_worker_main, &s) != 0) {
-            server_log(DS4_LOG_DEFAULT, "jucee-engine: failed to start decode coordinator");
+            server_log(DS4_LOG_DEFAULT, "orchard-engine: failed to start decode coordinator");
             server_close_resources(&s);
             return 1;
         }
@@ -23966,7 +23966,7 @@ int main(int argc, char **argv) {
             if (pthread_create(&s.slot_threads[i], NULL, slot_worker_main,
                                &s.slots[i]) != 0) {
                 server_log(DS4_LOG_DEFAULT,
-                           "jucee-engine: failed to start session worker %d/%d",
+                           "orchard-engine: failed to start session worker %d/%d",
                            i + 1, s.slot_count);
                 server_request_worker_stop(&s);
                 for (int j = 0; j < slot_threads_started; j++) {
@@ -23980,14 +23980,14 @@ int main(int argc, char **argv) {
             slot_threads_started++;
         }
     } else if (pthread_create(&worker, NULL, worker_main, &s) != 0) {
-        server_log(DS4_LOG_DEFAULT, "jucee-engine: failed to start worker");
+        server_log(DS4_LOG_DEFAULT, "orchard-engine: failed to start worker");
         server_close_resources(&s);
         return 1;
     }
 
     int lfd = listen_on(cfg.host, cfg.port);
     if (lfd < 0) {
-        server_log(DS4_LOG_DEFAULT, "jucee-engine: failed to listen on %s:%d: %s", cfg.host, cfg.port, strerror(errno));
+        server_log(DS4_LOG_DEFAULT, "orchard-engine: failed to listen on %s:%d: %s", cfg.host, cfg.port, strerror(errno));
         server_request_worker_stop(&s);
         if (s.batched_mode) {
             for (int i = 0; i < slot_threads_started; i++) {
@@ -24005,14 +24005,14 @@ int main(int argc, char **argv) {
     if (status_kind == DS4_STATUS_KIND_COORDINATOR) ds4_status_hold_serving(false);
     else if (status_kind == DS4_STATUS_KIND_HELPER_LEADER && !helper) ds4_status_move(DS4_STATUS_SERVING_ALONE);
     else ds4_status_move(DS4_STATUS_SERVING);
-    server_log(DS4_LOG_DEFAULT, "jucee-engine: listening on http://%s:%d", cfg.host, cfg.port);
+    server_log(DS4_LOG_DEFAULT, "orchard-engine: listening on http://%s:%d", cfg.host, cfg.port);
 
     while (!g_stop_requested) {
         int fd = accept(lfd, NULL, NULL);
         if (fd < 0) {
             if (g_stop_requested) break;
             if (errno == EINTR) continue;
-            server_log(DS4_LOG_DEFAULT, "jucee-engine: accept failed: %s", strerror(errno));
+            server_log(DS4_LOG_DEFAULT, "orchard-engine: accept failed: %s", strerror(errno));
             continue;
         }
         if (g_stop_requested) {
@@ -24022,7 +24022,7 @@ int main(int argc, char **argv) {
 
         if (!configure_client_socket(fd)) {
             server_log(DS4_LOG_DEFAULT,
-                       "jucee-engine: failed to protect accepted socket from child inheritance: %s",
+                       "orchard-engine: failed to protect accepted socket from child inheritance: %s",
                        strerror(errno));
             close(fd);
             continue;
@@ -24050,7 +24050,7 @@ int main(int argc, char **argv) {
         g_listen_fd = -1;
     }
 
-    server_log(DS4_LOG_DEFAULT, "jucee-engine: shutdown requested, draining requests");
+    server_log(DS4_LOG_DEFAULT, "orchard-engine: shutdown requested, draining requests");
     server_request_worker_stop(&s);
     if (s.batched_mode) {
         for (int i = 0; i < slot_threads_started; i++) {
@@ -24071,7 +24071,7 @@ int main(int argc, char **argv) {
         const ds4_tokens *tokens = ds4_session_tokens(slot->session);
         if (!tokens || tokens->len < s.kv.opt.min_tokens) continue;
         server_log(DS4_LOG_KVCACHE,
-                   "jucee-engine: persisting resident KV cache before shutdown slot=%d tokens=%d",
+                   "orchard-engine: persisting resident KV cache before shutdown slot=%d tokens=%d",
                    i, tokens->len);
         kv_cache_store_current(&s, slot, "shutdown");
     }
@@ -24151,13 +24151,13 @@ static void test_sampling_uses_inference_lock(void) {
 }
 
 static void test_mixed_prefill_quantum_option(void) {
-    char *default_argv[] = {"jucee-engine"};
+    char *default_argv[] = {"orchard-engine"};
     server_config defaults = parse_options(1, default_argv);
     server whole = {.mixed_prefill_quantum = defaults.mixed_prefill_quantum};
     TEST_ASSERT(server_prefill_quantum_for(&whole, true) == INT_MAX);
 
     char *custom_argv[] = {
-        "jucee-engine", "--mixed-prefill-quantum", "2048"
+        "orchard-engine", "--mixed-prefill-quantum", "2048"
     };
     server_config custom = parse_options(3, custom_argv);
     server sliced = {.mixed_prefill_quantum = custom.mixed_prefill_quantum};
@@ -25331,7 +25331,7 @@ static void test_models_route_owned_launch(void) {
         TEST_ASSERT(false);
         return;
     }
-    const char *parts[] = {".jucee", "restore-check", TEST_MODELS_ROUTE_ID, "generations",
+    const char *parts[] = {".orchard", "restore-check", TEST_MODELS_ROUTE_ID, "generations",
                            TEST_MODELS_ROUTE_ID, TEST_MODELS_ROUTE_ID};
     size_t made = 0;
     for (; made < 6; made++) {
@@ -33953,7 +33953,7 @@ static void test_ergo_tool_json_sanitization_and_tracker(void) {
         "<ctrl3>{\"name\":\"read\",\"arguments\":{\"file_path\":\"/tmp/test.swift\",\"i\":\"Reading\"}}<ctrl4>"
         "<ctrl3>{\"name\":\"bash\",\"arguments\":{\"i\":\"Inspecting\","
         "\"command\":\"cd /tmp/wt && sed -n '1230,1270p' tests/console_ui_test.js && "
-        "echo \\\"===jucee-models===\\\" && grep -n \\\"running\\|preview\\\" clients/jucee-models.ts | head -40\"}}<ctrl4>";
+        "echo \\\"===orchard-models===\\\" && grep -n \\\"running\\|preview\\\" app/clients/orchard-models.ts | head -40\"}}<ctrl4>";
     char *content = NULL, *reasoning = NULL;
     tool_calls calls = {0};
     const char *finish = "stop";
@@ -34231,7 +34231,7 @@ static void test_ergo_tool_json_unescaped_quotes(void) {
         "\\\"gguf\\\":{\\\"name\\\":\\\"Qwen3.8 Flash\\\"}}]}\"#, \\n"
         "+                      #\"{\\\"data\\\":[{\\\"id\\\":\\\"Qwen3.8 Flash (running)\\\"}]}\\\"#, \\n"
         "+                      #\"{\\\"state\\\":\\\"idle\\\",\\\"modelId\\\":\\\"qwen\\\"}\\\"#, "
-        "nil, \\\"jucee/qwen\\\",\\n"
+        "nil, \\\"orchard/qwen\\\",\\n"
         "+                      \\\"Qwen3.8 Flash\\\", \\\"idle coordinator with selected model is ignored\\\")\\n\"}}<ctrl4>";
     char *content = NULL, *reasoning = NULL;
     tool_calls calls = {0};
@@ -38829,10 +38829,10 @@ int main(void) {
     ds4_server_unit_tests_run();
     test_pipeline_cache_usage();
     if (test_failures) {
-        fprintf(stderr, "jucee-engine tests: %d failure(s)\n", test_failures);
+        fprintf(stderr, "orchard-engine tests: %d failure(s)\n", test_failures);
         return 1;
     }
-    puts("jucee-engine tests: ok");
+    puts("orchard-engine tests: ok");
     return 0;
 }
 #endif

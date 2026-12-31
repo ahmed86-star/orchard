@@ -4,7 +4,7 @@ Targeted C, Objective-C, and Python tests for `engine/`. Discover all targets di
 
 ## Running & Safety
 
-- GPU test targets automatically call `scripts/gpu-test-guard.sh` and refuse to run while the local Jucee supervisor has a model loaded (`DS4_TEST_ALLOW_BUSY=1` overrides).
+- GPU test targets automatically call `scripts/gpu-test-guard.sh` and refuse to run while the local Orchard supervisor has a model loaded (`DS4_TEST_ALLOW_BUSY=1` overrides).
 - Model-free structural/unit tests (`make test`, `make test-family-contract`, `test-tp-*`, `test-core-*`, `test-*-kernels`) verify bit-exactness on synthetic NaN-poisoned buffers at real shapes and splits.
 - **Synthetic speed caveat:** Synthetic microbenchmarks predict real speed *only* for compute-bound prefill kernels or cold-DRAM decode benchmarks rotating distinct weight buffers larger than SLC. Single-buffer decode loops stay hot in L2/SLC and prove bit-exactness only.
 

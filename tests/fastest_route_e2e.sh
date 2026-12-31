@@ -2,16 +2,16 @@
 set -u
 PEER=${PEER:?set PEER to the peer supervisor address (an address it was found at)}
 FILE=${FILE:?set FILE to the name of a model file the peer holds, about 1 GB}
-jucee_port() {
-  if [ -r "$HOME/.jucee/port" ]; then tr -dc '0-9' < "$HOME/.jucee/port"
-  elif [ -f "$HOME/.jucee/models.ini" ] || [ -f "$HOME/.ds4/models.ini" ]; then echo 8000
-  else echo 47291; fi
+orchard_port() {
+  if [ -r "$HOME/.orchard/port" ]; then tr -dc '0-9' < "$HOME/.orchard/port"
+  elif [ -f "$HOME/.orchard/models.ini" ] || [ -f "$HOME/.ds4/models.ini" ]; then echo 8000
+  else echo 47300; fi
 }
-PEER_PORT=${PEER_PORT:-$(jucee_port)}
+PEER_PORT=${PEER_PORT:-$(orchard_port)}
 PORT=${PORT:-8199}
-SUP=${SUP:-supervisor/jucee-supervisor}
+SUP=${SUP:-engine/supervisor/orchard-supervisor}
 OUT=${OUT:-$(mktemp -d /tmp/fastest-route.XXXXXX)}
-mkdir -p "$OUT/home/.jucee" "$OUT/models"
+mkdir -p "$OUT/home/.orchard" "$OUT/models"
 fail=0
 say() { echo "$*" | tee -a "$OUT/summary.txt"; }
 
@@ -52,8 +52,8 @@ done < "$OUT/pairs.tsv"
 say "fastest measured: $best_if at $((best_rate / 1000000)) MB/s"
 
 HOME="$OUT/home" "$SUP" --port "$PORT" --host 127.0.0.1 --no-advertise --allow-control \
-    --models-dir "$OUT/models" --registry "$OUT/home/.jucee/models.ini" \
-    --nodes-file "$OUT/home/.jucee/nodes.json" --log "$OUT/supervisor.log" \
+    --models-dir "$OUT/models" --registry "$OUT/home/.orchard/models.ini" \
+    --nodes-file "$OUT/home/.orchard/nodes.json" --log "$OUT/supervisor.log" \
     > "$OUT/supervisor.out" 2>&1 &
 SUP_PID=$!
 trap 'kill $SUP_PID 2>/dev/null; wait $SUP_PID 2>/dev/null' EXIT

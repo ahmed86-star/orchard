@@ -116,7 +116,7 @@ static void ds4_core_tune_cache_path(char *out, size_t cap) {
     out[0] = '\0';
     const char *home = getenv("HOME");
     if (!home || !home[0]) return;
-    snprintf(out, cap, "%s/.jucee/kernel-tune.ini", home);
+    snprintf(out, cap, "%s/.orchard/kernel-tune.ini", home);
 }
 
 static void ds4_core_tune_cache_dir(const char *path) {
@@ -617,7 +617,7 @@ static void ds4_core_tune_measure(const ds4_gpu_core_tune_shape *shapes, uint32_
     const uint32_t missing = ds4_core_tune_missing_mm(distinct, distinct_count);
     if (missing == 0) {
         if (cached > 0) {
-            fprintf(stderr, "ds4: kernel tune: %d mm shapes read from ~/.jucee/kernel-tune.ini for this GPU and build\n",
+            fprintf(stderr, "ds4: kernel tune: %d mm shapes read from ~/.orchard/kernel-tune.ini for this GPU and build\n",
                     cached);
         }
         g_core_tune_measured = 1;
@@ -625,7 +625,7 @@ static void ds4_core_tune_measure(const ds4_gpu_core_tune_shape *shapes, uint32_
         return;
     }
     if (cached > 0) {
-        fprintf(stderr, "ds4: kernel tune: %d mm shapes read from ~/.jucee/kernel-tune.ini; measuring %u missing\n",
+        fprintf(stderr, "ds4: kernel tune: %d mm shapes read from ~/.orchard/kernel-tune.ini; measuring %u missing\n",
                 cached, missing);
     }
     ds4_gpu_progress_begin("measuring the dense matmul's kernel on this GPU");

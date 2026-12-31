@@ -25,7 +25,7 @@ For targeted `make test-*` targets, distributed QA, and gate procedures, see [`d
 
 ## Standalone Offline Tools
 
-For offline GGUF quantization and standalone tracing outside the Jucee app:
+For offline GGUF quantization and standalone tracing outside the Orchard app:
 - **Official continuation scorer:** `make -C gguf-tools quality-score`, then `gguf-tools/quality-testing/score_official MODEL.gguf gguf-tools/quality-testing/data/<fixture>/manifest.tsv <work-dir>/out.tsv 4096` and `python3 gguf-tools/quality-testing/compare_scores.py` (see [`gguf-tools/quality-testing/README.md`](gguf-tools/quality-testing/README.md)).
 - **Standalone sweep:** `./ds4-bench --help` and `python3 speed-bench/plot_speed.py --help` (see [`speed-bench/README.md`](speed-bench/README.md)).
-- **Session trace:** `./jucee-engine --trace <work-dir>/ds4-trace.txt ...`.
+- **Session trace:** `./orchard-engine --trace <work-dir>/ds4-trace.txt ...`.

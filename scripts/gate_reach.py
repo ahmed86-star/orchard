@@ -1,12 +1,12 @@
 import json, math, os, re, subprocess, time
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PASSES = os.path.expanduser("~/.jucee/gate-passes.json")
+PASSES = os.path.expanduser("~/.orchard/gate-passes.json")
 FAMILY_OF_ARCH = {"deepseek41": "dsv41", "deepseek4": "dsv4", "glm5-next": "glm53", "glm-dsa": "glm53",
                   "qwen4exp": "qwen4", "muse-spark": "muse", "hy_v4_flash": "hy4", "hy4": "hy4",
                   "ergo": "ergo", "mistral5": "mistral5"}
 ENGINE_DIRS = ("engine", "ds4")
-REACH_NOTHING = ("docs/", "recipes/", "tests/", "clients/", "console/", "scripts/", ".github/") + tuple(
+REACH_NOTHING = ("docs/", "engine/recipes/", "tests/", "app/clients/", "app/console/", "scripts/", ".github/") + tuple(
     f"{d}/{sub}" for d in ENGINE_DIRS
     for sub in ("docs/", "tests/", "gguf-tools/", "speed-bench/", "probes/", "scripts/", "dir-steering/",
                 "licenses/", "misc/"))
@@ -15,35 +15,35 @@ RUNS_IN_NO_GATE = tuple(
     for name in ("download_model.sh", "block_hashes.json", "logo.svg", "LICENSE", ".gitignore", ".gitattributes"))
 SHARED_TOOL_HEADERS = tuple(f"{d}/gguf-tools/quants.h" for d in ENGINE_DIRS)
 LONG_PATH_ONLY = tuple(f"{d}/ds4_coprefill.c" for d in ENGINE_DIRS)
-LAUNCHER_SHAPES_THE_ENGINE = ("launcher/Makefile", "launcher/Sources/Jucee/Server/")
+LAUNCHER_SHAPES_THE_ENGINE = ("app/Makefile", "app/Sources/Orchard/Server/")
 GATES_NONE = re.compile(r"^Gates: none - \S", re.M)
 BUILT_AT_ROOT = ("Makefile",)
-PLANS_NOT_RUNS = ("supervisor/planner.c", "supervisor/planner.h", "supervisor/json.c", "supervisor/json.h",
-                  "supervisor/plan.c", "supervisor/plan.h")
+PLANS_NOT_RUNS = ("engine/supervisor/planner.c", "engine/supervisor/planner.h", "engine/supervisor/json.c", "engine/supervisor/json.h",
+                  "engine/supervisor/plan.c", "engine/supervisor/plan.h")
 CONSOLE_UI_FILES = (
     "tests/console_ui_test.js",
     "tests/c_supervisor.sh",
-    "supervisor/console.c",
-    "supervisor/console.h",
-    "supervisor/tensor.c",
-    "supervisor/tensor.h",
-    "supervisor/gguf.c",
-    "supervisor/gguf.h",
-    "supervisor/catalog_meta.c",
-    "supervisor/settings.c",
-    "supervisor/settings.h",
+    "engine/supervisor/console.c",
+    "engine/supervisor/console.h",
+    "engine/supervisor/tensor.c",
+    "engine/supervisor/tensor.h",
+    "engine/supervisor/gguf.c",
+    "engine/supervisor/gguf.h",
+    "engine/supervisor/catalog_meta.c",
+    "engine/supervisor/settings.c",
+    "engine/supervisor/settings.h",
 ) + PLANS_NOT_RUNS
-SHAPES_ENGINE = ("supervisor/engine_ds4.c", "supervisor/engine.h", "supervisor/defaults.tsv",
-                 "supervisor/argv.c", "supervisor/registry.c", "supervisor/registry.h",
-                 "supervisor/supervisor.c", "supervisor/supervisor.h", "supervisor/common.h",
-                 "supervisor/shared.h", "supervisor/util.c", "supervisor/util.h",
-                 "supervisor/launch.c", "supervisor/launch.h", "supervisor/relay.c", "supervisor/relay.h",
-                 "supervisor/cluster.c", "supervisor/cluster.h", "supervisor/tensor.c", "supervisor/tensor.h",
-                 "supervisor/settings.c", "supervisor/settings.h", "supervisor/status.c", "supervisor/status.h",
-                 "supervisor/gguf.c", "supervisor/gguf.h")
+SHAPES_ENGINE = ("engine/supervisor/engine_ds4.c", "engine/supervisor/engine.h", "engine/supervisor/defaults.tsv",
+                 "engine/supervisor/argv.c", "engine/supervisor/registry.c", "engine/supervisor/registry.h",
+                 "engine/supervisor/supervisor.c", "engine/supervisor/supervisor.h", "engine/supervisor/common.h",
+                 "engine/supervisor/shared.h", "engine/supervisor/util.c", "engine/supervisor/util.h",
+                 "engine/supervisor/launch.c", "engine/supervisor/launch.h", "engine/supervisor/relay.c", "engine/supervisor/relay.h",
+                 "engine/supervisor/cluster.c", "engine/supervisor/cluster.h", "engine/supervisor/tensor.c", "engine/supervisor/tensor.h",
+                 "engine/supervisor/settings.c", "engine/supervisor/settings.h", "engine/supervisor/status.c", "engine/supervisor/status.h",
+                 "engine/supervisor/gguf.c", "engine/supervisor/gguf.h")
 GATE_READS = {
     "long-path": ("scripts/long-path-gate.py", "tests/long_path_gate_prompt.txt"),
-    "speed": ("scripts/speed-gate.py", "tests/long_path_gate_prompt.txt", "bench/corpus.txt"),
+    "speed": ("scripts/speed-gate.py", "tests/long_path_gate_prompt.txt", "app/bench/corpus.txt"),
 }
 
 
@@ -57,8 +57,8 @@ def reaches(path, family, gate):
     if path.endswith(".md") or path.startswith(REACH_NOTHING) or path in RUNS_IN_NO_GATE: return False
     if path.startswith(("engine/models/", "ds4/models/")): return family is None or path.split("/")[2] == family
     if path in PLANS_NOT_RUNS or path in LONG_PATH_ONLY: return gate == "long-path"
-    if path.startswith("supervisor/"): return path in SHAPES_ENGINE
-    if path.startswith("launcher/"): return path.startswith(LAUNCHER_SHAPES_THE_ENGINE)
+    if path.startswith("engine/supervisor/"): return path in SHAPES_ENGINE
+    if path.startswith("app/"): return path.startswith(LAUNCHER_SHAPES_THE_ENGINE)
     return "/" in path or path in BUILT_AT_ROOT
 
 
@@ -68,7 +68,7 @@ def reached(files, arch, gate):
 
 
 def reaches_console_ui(path):
-    return path.startswith("console/") or path in CONSOLE_UI_FILES
+    return path.startswith("app/console/") or path in CONSOLE_UI_FILES
 
 
 def console_ui_reached(files):
@@ -447,7 +447,7 @@ def record_pass(key, mid, builds, meta=None):
 def normalize_build(build):
     if not isinstance(build, str):
         return ""
-    return build.strip().removeprefix("jucee-supervisor-")
+    return build.strip().removeprefix("orchard-supervisor-")
 
 
 def pass_covers(key, gate, mid, arch, candidate, where=None, passes=None):
@@ -543,8 +543,8 @@ def gpu_clamped_error(call, host):
 def build_matches_expected(where, installed, expected):
     if not expected: return True
     if not installed: return False
-    inst = str(installed).removeprefix("jucee-supervisor-")
-    exp = str(expected).removeprefix("jucee-supervisor-")
+    inst = str(installed).removeprefix("orchard-supervisor-")
+    exp = str(expected).removeprefix("orchard-supervisor-")
     if not inst or not exp: return False
     if inst.endswith("+") or exp.endswith("+"):
         return inst == exp

@@ -1,6 +1,6 @@
 # Third-party code
 
-Jucee is licensed under the Apache License 2.0 ([`LICENSE`](LICENSE), with the copyright in
+Orchard is licensed under the Apache License 2.0 ([`LICENSE`](LICENSE), with the copyright in
 [`NOTICE`](NOTICE)). The engine in `engine/` keeps the MIT terms and copyright holders
 it came with ([`engine/LICENSE`](engine/LICENSE)). The code and assets below came from other projects and
 keep their own terms. The app carries this file and the standalone license texts it names in
@@ -14,7 +14,7 @@ its complete license ships as `Resources/licenses/OMP-LICENSE`.
 
 ## SwiftTerm v1.11.2
 
-Jucee uses the MIT-licensed [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm)
+Orchard uses the MIT-licensed [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm)
 library for its macOS terminal view. Its license ships as
 `Resources/licenses/SwiftTerm-LICENSE`.
 
@@ -60,7 +60,7 @@ SOFTWARE.
 
 ## Rax -- `engine/rax.c`, `engine/rax.h`, `engine/rax_malloc.h`
 
-Radix tree implementation linked into `jucee-engine` (https://github.com/antirez/rax):
+Radix tree implementation linked into `orchard-engine` (https://github.com/antirez/rax):
 
 ```
 Copyright (c) 2017-2026, Salvatore Sanfilippo <antirez at gmail dot com>
@@ -124,7 +124,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## IRIS image decoders -- `engine/third_party/iris/`
 
-PNG and JPEG image decoders (`jpeg.h`, `png.h`) compiled into `ds4` and `jucee-engine`.
+PNG and JPEG image decoders (`jpeg.h`, `png.h`) compiled into `ds4` and `orchard-engine`.
 Copyright (c) 2026 Salvatore Sanfilippo, MIT licensed; full license at
 [`engine/third_party/iris/LICENSE`](engine/third_party/iris/LICENSE) and bundled as
 `Resources/licenses/IRIS-LICENSE`.
@@ -157,24 +157,24 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Fredoka -- `console/Fredoka.woff2`
+## Fredoka -- `app/console/Fredoka.woff2`
 
 The setup wizard's wordmark typeface, as Google Fonts serves its Latin subset (variable weight, WOFF2):
 Fredoka (https://github.com/hafontia/Fredoka-One; Copyright 2016 The Fredoka Project Authors), licensed
 under the SIL Open Font License, Version 1.1, whose full text ships beside the file
-(`console/OFL-Fredoka.txt`) and in `Resources/licenses/OFL-Fredoka.txt`.
+(`app/console/OFL-Fredoka.txt`) and in `Resources/licenses/OFL-Fredoka.txt`.
 
-## Benchmark corpora and question sets -- `bench/`
+## Benchmark corpora and question sets -- `app/bench/`
 
 The built-in Benchmark screen bundles evaluation datasets and prompt corpora in
-`Resources/bench/`, documented in full in [`bench/ATTRIBUTION.md`](bench/ATTRIBUTION.md):
+`Resources/bench/`, documented in full in [`app/bench/ATTRIBUTION.md`](app/bench/ATTRIBUTION.md):
 
-- **CPython v3.13.0 standard library** (`bench/code.txt`): 39 unmodified modules concatenated into
+- **CPython v3.13.0 standard library** (`app/bench/code.txt`): 39 unmodified modules concatenated into
   one code prompt file, under the Python Software Foundation License Version 2
-  ([`bench/code-LICENSE.txt`](bench/code-LICENSE.txt) and `Resources/licenses/CPython-PSF-LICENSE`).
-- **Moby-Dick** (`bench/corpus.txt`): Herman Melville, Project Gutenberg eBook #2701 (public domain
+  ([`app/bench/code-LICENSE.txt`](app/bench/code-LICENSE.txt) and `Resources/licenses/CPython-PSF-LICENSE`).
+- **Moby-Dick** (`app/bench/corpus.txt`): Herman Melville, Project Gutenberg eBook #2701 (public domain
   in the United States).
-- **Question sets** (`bench/data/`): MMLU (MIT), GSM8K (MIT), HellaSwag (MIT), TruthfulQA
+- **Question sets** (`app/bench/data/`): MMLU (MIT), GSM8K (MIT), HellaSwag (MIT), TruthfulQA
   (Apache 2.0), WinoGrande (CC-BY / Apache 2.0), and ARC-Challenge (CC-BY-SA-4.0,
-  https://creativecommons.org/licenses/by-sa/4.0/ — `bench/data/arc.jsonl` remains under
-  CC-BY-SA-4.0, with prompts formatted and ordered by `bench/make-data.py`).
+  https://creativecommons.org/licenses/by-sa/4.0/ — `app/bench/data/arc.jsonl` remains under
+  CC-BY-SA-4.0, with prompts formatted and ordered by `app/bench/make-data.py`).

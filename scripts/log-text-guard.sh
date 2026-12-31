@@ -6,9 +6,9 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 cd "$here"
 allow="$here/scripts/log-text-allow.txt"
 
-pattern='"(ds4|ds4-server|jucee-engine|jucee-supervisor|ds4-tp|ds4-worker): |TTFT[(]first generated token[)]=|decoding chunk=|drafts steps=|finish=(ok|error|cancelled)|prompt raw=|prefill chunk |speculative prefill scope=|memory: KV |memory detail: ctx=|resident model |pipeline stages: |co-prefill: |balance: rank |balance prefill|session batch rows=|session batch takes turns'
+pattern='"(ds4|ds4-server|orchard-engine|orchard-supervisor|ds4-tp|ds4-worker): |TTFT[(]first generated token[)]=|decoding chunk=|drafts steps=|finish=(ok|error|cancelled)|prompt raw=|prefill chunk |speculative prefill scope=|memory: KV |memory detail: ctx=|resident model |pipeline stages: |co-prefill: |balance: rank |balance prefill|session batch rows=|session batch takes turns'
 
-files=$(printf '%s\n' supervisor/*.c console/app.js $(find launcher/Sources -name '*.swift' -type f) clients/*.py clients/*.ts clients/*.mjs 2>/dev/null)
+files=$(printf '%s\n' engine/supervisor/*.c app/console/app.js $(find app/Sources -name '*.swift' -type f) app/clients/*.py app/clients/*.ts app/clients/*.mjs 2>/dev/null)
 counts=$(awk -v pat="$pattern" '
     $0 ~ pat && $0 !~ /(fprintf|buf_printf|log_line|fputs|snprintf)\(/ { n[FILENAME]++ }
     END { for (f in n) printf "%s\t%d\n", f, n[f] }

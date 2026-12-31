@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Jucee does not work as it should.
+description: Something in Orchard does not work as it should.
 labels: [bug]
 body:
   - type: markdown
@@ -10,7 +10,7 @@ body:
     id: happened
     attributes:
       label: What happened
-      description: What you did and what Jucee did, with the steps that show it again if you have them.
+      description: What you did and what Orchard did, with the steps that show it again if you have them.
     validations:
       required: true
   - type: textarea
@@ -22,7 +22,7 @@ body:
   - type: input
     id: build
     attributes:
-      label: Jucee build
+      label: Orchard build
       description: Engine settings, About, in the console, or the release you installed.
     validations:
       required: true

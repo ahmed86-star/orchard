@@ -1,0 +1,42 @@
+[
+ {
+  "title": "Smart Planner",
+  "body": "Simulate every run mode on the current Macs, pick the fastest, and re-plan when a Mac joins or leaves.\n\n## Done when\n\n- [ ] Show predicted tokens per second, time to first token and memory per Mac for each mode\n- [ ] Auto launches the fastest plan that fits\n- [ ] Offer a new plan when a Mac joins or leaves, without dropping requests in flight\n- [ ] Record predicted against measured speed so estimates can be checked\n\n## Notes\n\nStart from `engine/supervisor/planner.c`, which already sizes shares and picks a mode. `docs/NODE_LOSS.md` says a returning Mac never silently rejoins a run, so live re-planning needs a decision there.\n"
+ },
+ {
+  "title": "Model Hub",
+  "body": "Find compatible GGUF and MLX models on Hugging Face, see if they fit, and install them in one click.\n\n## Done when\n\n- [ ] Search shows only models whose architecture and quantization the engine can load\n- [ ] Each result says whether it fits on these Macs, and in which mode\n- [ ] Downloads resume and are checked against known hashes\n- [ ] MLX weights are converted, or refused with a clear reason\n\n## Notes\n\nThe engine loads specific model families (`SUPPORT_MATRIX.md`), so most GGUF files won't run. MLX needs a converter.\n"
+ },
+ {
+  "title": "Support 16 to 32 GB Macs",
+  "body": "Make small Macs useful with smaller quantized models and SSD streaming.\n\n## Done when\n\n- [ ] At least one model answers on a 16 GB Mac without swapping\n- [ ] Setup recommends a model that fits a small Mac\n- [ ] Small Macs can join a larger cluster without slowing it\n- [ ] Speed and quality are published for each supported setup\n\n## Notes\n\nThe smallest supported model today is 51 GiB on disk and needs 64 GB. This probably needs a new, smaller model family.\n"
+ },
+ {
+  "title": "Linux and NVIDIA workers",
+  "body": "Let a Linux PC with an NVIDIA GPU join for prefill or extra experts.\n\n## Done when\n\n- [ ] A Linux worker joins with the same cluster key\n- [ ] It can help with prefill, then with experts\n- [ ] Losing it falls back to the Macs alone\n- [ ] Output matches a Mac-only run within the quality budget in `CONTRIBUTING.md`\n\n## Notes\n\nMetal is the only inference backend. This needs a CUDA backend and a Linux build of the supervisor, so it is the largest item here.\n"
+ },
+ {
+  "title": "iPhone and iPad companion",
+  "body": "Watch the cluster, chat with the model and wake sleeping Macs from a phone.\n\n## Done when\n\n- [ ] Shows each Mac, its memory and what is running\n- [ ] Chat streams replies\n- [ ] Wakes a sleeping Mac on the same network\n- [ ] Pairs with a code, so nobody types an API key\n\n## Notes\n\n`mobile/` holds a starter with a Mac list and non-streaming chat.\n"
+ },
+ {
+  "title": "Chat with local folders and PDFs",
+  "body": "Ask questions about local files using a private index kept on the cluster.\n\n## Done when\n\n- [ ] Add a folder and see indexing progress\n- [ ] Answers cite the file and page\n- [ ] Changed and deleted files update the index\n- [ ] Nothing leaves the cluster\n\n## Notes\n\nNeeds an embedding model that runs locally and a place to store vectors.\n"
+ },
+ {
+  "title": "Agent mode and MCP server",
+  "body": "A built-in coding agent, plus an MCP server for Claude Code, Cursor and other tools.\n\n## Done when\n\n- [ ] MCP tools for cluster status, models, launching and benchmarks\n- [ ] Actions that change the cluster ask first\n- [ ] The MCP server uses the cluster API key\n- [ ] Setup steps for Claude Code and Cursor\n\n## Notes\n\nThe app already bundles the `omp` coding agent (`app/clients/`). The MCP server is the new part.\n"
+ },
+ {
+  "title": "Heat, battery and power aware scheduling",
+  "body": "Balance work by temperature, battery level and power draw.\n\n## Done when\n\n- [ ] Show temperature, power draw and battery for each Mac\n- [ ] Shift work away from a throttling Mac\n- [ ] Let people set a battery floor and a power limit\n- [ ] Measure the effect on speed and energy\n\n## Notes\n\nmacOS limits which sensors an app can read. Check that before designing the schedule.\n"
+ },
+ {
+  "title": "Team mode",
+  "body": "Share a cluster with separate API keys, usage limits and a request queue.\n\n## Done when\n\n- [ ] Create and revoke a key for each person\n- [ ] Set limits on tokens and simultaneous requests\n- [ ] A fair queue that shows each person's place\n- [ ] Usage by person, stored only on the cluster\n\n## Notes\n\nToday a cluster has one API key. See `engine/supervisor/access.c` and `docs/CLUSTER.md`.\n"
+ },
+ {
+  "title": "Benchmarks 2.0",
+  "body": "A public leaderboard and one-click comparisons with exo, Jucee and llama.cpp.\n\n## Done when\n\n- [ ] Same prompts, model weights and settings for every engine\n- [ ] Results record engine versions and settings\n- [ ] People review the exact data before it is shared\n- [ ] Automatic uploads stay off by default\n\n## Notes\n\n`web/server/` has the leaderboard API with manual review. The app needs its address through `ORCHARD_BENCH_URL`.\n"
+ }
+]

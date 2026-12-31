@@ -486,7 +486,7 @@ def resolve_hf_token(explicit_token=None):
 
 
 def resolve_hf_base_url(explicit_base_url=None):
-    base = explicit_base_url or os.environ.get("JUCEE_HF_BASE_URL") or DEFAULT_HF_BASE_URL
+    base = explicit_base_url or os.environ.get("ORCHARD_HF_BASE_URL") or DEFAULT_HF_BASE_URL
     return base.rstrip("/")
 
 
@@ -541,7 +541,7 @@ def _retry_sleep(attempt):
 
 
 def _open_range_response(opener, url, start, end, token, timeout):
-    headers = {"Range": f"bytes={start}-{end}", "User-Agent": "jucee-block-hashes/1"}
+    headers = {"Range": f"bytes={start}-{end}", "User-Agent": "orchard-block-hashes/1"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(url, headers=headers, method="GET")

@@ -51,7 +51,7 @@ def _require(ok, why):
 
 def _hash(build):
     _require(isinstance(build, str), 'missing build identity')
-    build = build.removeprefix('jucee-supervisor-')
+    build = build.removeprefix('orchard-supervisor-')
     _require(re.fullmatch(r'[0-9a-f]{9,64}', build), f'not a clean Git build: {build!r}')
     return build
 
@@ -81,7 +81,7 @@ def official_suite(repo, build, arch):
     commit = _git(repo, 'rev-parse', '--verify', claimed + '^{commit}').strip()
     _require(commit.startswith(claimed), 'manifest does not resolve to the stated Git commit')
     abbrev = _git(repo, 'rev-parse', '--short=9', commit).strip()
-    manifest = _git(repo, 'cat-file', 'blob', _blob(repo, commit, 'bench/sets.tsv'))
+    manifest = _git(repo, 'cat-file', 'blob', _blob(repo, commit, 'app/bench/sets.tsv'))
     rows = [line.split('\t') for line in manifest.splitlines() if line and not line.startswith('#')]
     matches = [row for row in rows if len(row) >= 6 and row[2] == 'score' and row[5] == arch]
     _require(len(matches) == 1, f'{arch}: expected one official score suite in {commit[:12]}')
@@ -93,7 +93,7 @@ def official_suite(repo, build, arch):
              and file == f'data/score-{ident}.jsonl', f'{arch}: invalid official score set or file')
     count = _positive_int(count, 'suite case count')
     context = _positive_int(context, 'suite context')
-    blob = _blob(repo, commit, 'bench/' + file)
+    blob = _blob(repo, commit, 'app/bench/' + file)
     case_ids, witnesses = [], []
     seen = set()
     for n, line in enumerate(_git(repo, 'cat-file', 'blob', blob).split('\n'), 1):
@@ -259,7 +259,7 @@ def _clean_argv(argv, *, is_tensor=False, strip_ctx=False):
         if word in _DRAFTER_ARGV_FLAGS or word in _CACHE_ARGV_FLAGS:
             continue
         if not cleaned and posixpath.basename(word) == 'ds4-server':
-            cleaned.append(posixpath.join(posixpath.dirname(word), 'jucee-engine'))
+            cleaned.append(posixpath.join(posixpath.dirname(word), 'orchard-engine'))
             continue
         cleaned.append(word)
     return tuple(cleaned)
@@ -306,7 +306,7 @@ def _configuration(record, model, instance, suite, *, pair_machines=None):
     ran = _object(instance.get('ranWith'), 'actual engine settings')
     argv = instance.get('launch')
     _require(isinstance(argv, list) and argv and all(isinstance(word, str) and word for word in argv)
-             and posixpath.basename(argv[0]) in ('jucee-engine', 'ds4-server'), 'missing jucee-engine argv')
+             and posixpath.basename(argv[0]) in ('orchard-engine', 'ds4-server'), 'missing orchard-engine argv')
     _require(type(ran.get('batchedSessions')) is int and ran['batchedSessions'] == 1
              and not _has_overrides(ran) and _arg(argv, '--batched-session') in (None, '1')
              and _arg(argv, '--ctx', required=True) == str(context),
@@ -442,7 +442,7 @@ def read_score(record, model, suite, studio_node, *, allow_pair=False):
                      f'benchmark {ident} did not complete healthy tensor parallelism on {nid}')
             build = _object(peer.get('build'), 'machine build snapshot')
             git = build.get('git')
-            _require(isinstance(git, str) and git.startswith('jucee-supervisor-')
+            _require(isinstance(git, str) and git.startswith('orchard-supervisor-')
                      and _same_build(git, suite) and ('app' not in build or _same_build(build['app'], suite)),
                      f'benchmark {ident} was not run on clean build {suite.build[:12]}')
             inst = _object(peer.get('instance'), 'actual engine snapshot')
@@ -465,7 +465,7 @@ def read_score(record, model, suite, studio_node, *, allow_pair=False):
                  and not machine.get('tp'), 'benchmark leader is not standalone Studio')
         build = _object(machine.get('build'), 'machine build snapshot')
         git = build.get('git')
-        _require(isinstance(git, str) and git.startswith('jucee-supervisor-')
+        _require(isinstance(git, str) and git.startswith('orchard-supervisor-')
                  and _same_build(git, suite) and ('app' not in build or _same_build(build['app'], suite)),
                  f'benchmark {ident} was not run on clean build {suite.build[:12]}')
         instance = _object(machine.get('instance'), 'actual engine snapshot')

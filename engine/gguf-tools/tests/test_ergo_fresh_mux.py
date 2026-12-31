@@ -641,12 +641,12 @@ class ErgoFreshMuxTests(unittest.TestCase):
 
     def test_token_resolution_fallback_order_and_recipe_dry_run(self):
         fake_home = self.root / "fake_home"
-        jucee_dir = fake_home / ".jucee"
-        jucee_dir.mkdir(parents=True)
-        (jucee_dir / "hf_token").write_text("tok_from_jucee\n", encoding="utf-8")
+        orchard_dir = fake_home / ".orchard"
+        orchard_dir.mkdir(parents=True)
+        (orchard_dir / "hf_token").write_text("tok_from_orchard\n", encoding="utf-8")
         with mock.patch.dict(os.environ, {}, clear=False), mock.patch.object(Path, "home", return_value=fake_home):
             os.environ.pop("HF_TOKEN", None)
-            self.assertEqual(mux.resolve_hf_token(), "tok_from_jucee")
+            self.assertEqual(mux.resolve_hf_token(), "tok_from_orchard")
             hf_dir = fake_home / ".cache" / "huggingface"
             hf_dir.mkdir(parents=True)
             (hf_dir / "token").write_text("tok_from_hf_cache\n", encoding="utf-8")

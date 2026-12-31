@@ -96,8 +96,8 @@ if [ -z "${SUP_TEST_CHILD:-}" ]; then
   exit "${rc:-1}"
 fi
 
-BIN=${1:-$HERE/../supervisor/jucee-supervisor}
-[ -x "$BIN" ] || { echo "no binary at $BIN (run make in supervisor/)" >&2; exit 1; }
+BIN=${1:-$HERE/../engine/supervisor/orchard-supervisor}
+[ -x "$BIN" ] || { echo "no binary at $BIN (run make in engine/supervisor/)" >&2; exit 1; }
 PORT=${PORT:-9951}
 LEADER_PORT=$PORT
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/ds4-suite.XXXXXX") || exit 1
@@ -134,9 +134,9 @@ wait_stopped() {
   done
 }
 export DS4_LOCK_FILE="$WORK/ds4.lock"
-export JUCEE_TEST_HOST_MEMORY="137438953472 137438953472 4294967296 8589934592 128849018880"
+export ORCHARD_TEST_HOST_MEMORY="137438953472 137438953472 4294967296 8589934592 128849018880"
 COMMUNITY_PORT=$((PORT + 424))
-export JUCEE_TEST_COMMUNITY_URL="http://127.0.0.1:$COMMUNITY_PORT/api/v1/submissions"
+export ORCHARD_TEST_COMMUNITY_URL="http://127.0.0.1:$COMMUNITY_PORT/api/v1/submissions"
 for d in "${TMPDIR:-/tmp}"/ds4-suite.* "${TMPDIR:-/tmp}"/ds4-c.*; do
   [ -d "$d" ] && [ "$d" != "$WORK" ] || continue
   if [ -f "$d/.owner.pid" ]; then
@@ -324,7 +324,7 @@ exec python3 "$HERE/fake_model_server.py" "\$@"
 EOF
 chmod +x "$WORK/tp-leader-engine.sh" "$WORK/tp-worker-engine.sh"
 mkdir -p "$WORK/tpw"
-cp "$WORK/tp-worker-engine.sh" "$WORK/tpw/jucee-engine"
+cp "$WORK/tp-worker-engine.sh" "$WORK/tpw/orchard-engine"
 cp "$WORK/tp-worker-engine.sh" "$WORK/tpw/ds4"
 }
 
@@ -348,7 +348,7 @@ cat > "$WORK/nodes.json" <<EOF
 EOF
 DS4_FAKE_CALLS="$WORK/catalog-calls" DS4_FAKE_FETCHES="$WORK/fetches" \
   "$BIN" --port "$PORT" --host 127.0.0.1 \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/sup.log" \
   --no-peers --allow-control --downloader "$WORK/fake-downloader.sh" \
   --self "$WORK/child.sh" --app-bundle "$WORK/app.zip" \
@@ -365,18 +365,18 @@ code=$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' "http://127.0.0.1:$P
 want_build=$(git -C "$HERE/.." rev-parse --short=9 HEAD 2>/dev/null)
 have_build=$(curl -s --noproxy '*' "http://127.0.0.1:$PORT/supervisor" \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["build"]["git"].rsplit("-", 1)[-1].rstrip("+"))' 2>/dev/null)
-newer=$(find "$HERE/../supervisor" -maxdepth 1 \( -name '*.c' -o -name '*.h' \) \
+newer=$(find "$HERE/../engine/supervisor" -maxdepth 1 \( -name '*.c' -o -name '*.h' \) \
   -newer "$BIN" 2>/dev/null | head -1)
 if { [ -n "$want_build" ] && [ "$have_build" != "$want_build" ]; } || [ -n "$newer" ]; then
   echo "supervisor_c_test: $BIN is not this source." >&2
   [ -n "$want_build" ] && [ "$have_build" != "$want_build" ] \
     && echo "  It was built from ${have_build:-an unknown commit}; the source is at $want_build." >&2
   [ -n "$newer" ] && echo "  $(basename "$newer") is newer than it." >&2
-  echo "  Build it first: make -C supervisor (make -C supervisor test does both)." >&2
+  echo "  Build it first: make -C engine/supervisor (make -C engine/supervisor test does both)." >&2
   exit 1
 fi
 
-grep -q '^jucee-supervisor: console http://127.0.0.1:' "$WORK/stdout" \
+grep -q '^orchard-supervisor: console http://127.0.0.1:' "$WORK/stdout" \
   && ok "the console line the launcher waits for is printed" \
   || bad "the console line the launcher waits for is printed" "not in the output"
 sh "$HERE/../scripts/log-text-guard.sh" > "$WORK/log-text-guard.log" 2>&1 \
@@ -413,7 +413,7 @@ REP_PORT=$((PORT + 7))
 cp "$BIN" "$WORK/replaced-bin"
 chmod +x "$WORK/replaced-bin"
 "$WORK/replaced-bin" --port "$REP_PORT" --host 127.0.0.1 --no-peers \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/replaced.log" \
   > "$WORK/replaced.out" 2>&1 &
 SUPREP=$!
@@ -495,7 +495,7 @@ later_epoch=$(curl -s --noproxy '*' "http://127.0.0.1:$PORT/supervisor" \
   && ok "the build epoch is the build, not the request" \
   || bad "the build epoch is the build, not the request" "$built_epoch then $later_epoch"
 
-for file in app.js styles.css favicon.png jucee-mark.png; do
+for file in app.js styles.css favicon.png orchard-mark.png; do
   code=$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/$file")
   [ "$code" = "200" ] && ok "/$file is served" || bad "/$file is served" "HTTP $code"
 done
@@ -649,7 +649,7 @@ python3 "$HERE/make_fake_gguf.py" --set smoke "$BIG_MODELS" >/dev/null 2>&1
   printf '[keep-me]\nmodel = %s/DeepSeek-V4-Flash.gguf\nctx = 512\n' "$BIG_MODELS"
 } > "$BIG_REG"
 "$BIN" --port "$BIG_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$BIG_MODELS" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$BIG_MODELS" \
   --registry "$BIG_REG" --log "$WORK/big.log" > "$WORK/big.out" 2>&1 &
 SUPBIG=$!
 for _ in $(seq 1 50); do
@@ -737,7 +737,7 @@ for i in 1 2 3 4 5 6 7 8; do
   printf '\n[cap%s]\nmodel = %s\n' "$i" "$FILE_DIR/cap-shared.gguf" >> "$FILE_REG"
 done
 "$BIN" --port "$FILE_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$FILE_DIR" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$FILE_DIR" \
   --registry "$FILE_REG" --log "$WORK/file-models.log" --self "$WORK/child.sh" \
   > "$WORK/file-models.out" 2>&1 &
 SUPFILES=$!
@@ -1217,7 +1217,7 @@ curl -s --noproxy '*' "http://127.0.0.1:$PORT/v1/models" | python3 -c '
 import json, sys
 d = json.load(sys.stdin)
 assert d["object"] == "list" and d["data"], d
-assert all(m["object"] == "model" and m.get("owned_by") == "jucee" for m in d["data"]), d
+assert all(m["object"] == "model" and m.get("owned_by") == "orchard" for m in d["data"]), d
 assert all(
     m.get("architecture", {}).get("input_modalities") == (["text", "image"] if m.get("vision") else ["text"])
     and m.get("architecture", {}).get("output_modalities") == ["text"]
@@ -1238,7 +1238,7 @@ code=$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' "http://127.0.0.1:$P
 [ "$code" = "404" ] && ok "a path outside the console is refused" \
                     || bad "a path outside the console is refused" "HTTP $code"
 
-out=$("$BIN" --port "$PORT" --host 127.0.0.1 --dashboard-dir "$HERE/../console" \
+out=$("$BIN" --port "$PORT" --host 127.0.0.1 --dashboard-dir "$HERE/../app/console" \
       --models-dir "$WORK/models" --registry "$WORK/models.ini" --no-peers \
       --log "$WORK/held-port.log" 2>&1)
 held_rc=$?
@@ -1952,7 +1952,7 @@ if [ -n "$child" ] && kill -0 "$child" 2>/dev/null; then
 else
   ok "stopping the supervisor stops the model"
 fi
-grep -Eq '^[0-9]{2}:[0-9]{2}:[0-9]{2} jucee-supervisor: the model stopped: supervisor received signal 15$' "$WORK/sup.log" \
+grep -Eq '^[0-9]{2}:[0-9]{2}:[0-9]{2} orchard-supervisor: the model stopped: supervisor received signal 15$' "$WORK/sup.log" \
   && ok "a supervisor told to quit says the model stopped with it, and why" \
   || bad "a supervisor told to quit says the model stopped with it, and why" \
          "$(tail -2 "$WORK/sup.log")"
@@ -1963,7 +1963,7 @@ SUP=
 printf '#!/bin/sh\nexec python3 "%s/legacy_server.py" "$@"\n' "$HERE" > "$WORK/legacy_child.sh"
 chmod +x "$WORK/legacy_child.sh"
 "$BIN" --port "$PORT" --host 127.0.0.1 \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/sup.log" \
   --no-peers --allow-control --self "$WORK/legacy_child.sh" > "$WORK/legacy.stdout" 2>&1 &
 SUP=$!
@@ -2010,7 +2010,7 @@ cat > "$WORK/stall.json" <<EOF
  {"nodeId":"","name":"a port nothing listens on","host":"ghost.local","port":9807,"model":"","seenAt":0},
  {"nodeId":"self","name":"this supervisor","host":"127.0.0.1","port":$PORT,"model":"","seenAt":0}]
 EOF
-"$BIN" --port "$PORT" --host 127.0.0.1 --dashboard-dir "$HERE/../console" \
+"$BIN" --port "$PORT" --host 127.0.0.1 --dashboard-dir "$HERE/../app/console" \
   --models-dir "$WORK/models" --registry "$WORK/models.ini" --log "$WORK/sup2.log" \
   --service "_ds4stall$PORT._tcp" \
   --no-advertise --nodes-file "$WORK/stall.json" > "$WORK/stall.stdout" 2>&1 &
@@ -2038,7 +2038,7 @@ SUP2=
 
 BUNDLE="$WORK/bundle"
 mkdir -p "$BUNDLE/supervisor" "$BUNDLE/metal"
-cp "$BIN" "$BUNDLE/supervisor/jucee-supervisor"
+cp "$BIN" "$BUNDLE/supervisor/orchard-supervisor"
 : > "$BUNDLE/metal/flash_attn.metal"
 printf 'GGUF not a real model\n' > "$WORK/models/junk.gguf"
 cat >> "$WORK/models.ini" <<EOF
@@ -2047,16 +2047,16 @@ cat >> "$WORK/models.ini" <<EOF
 model = $WORK/models/junk.gguf
 ctx = 512
 EOF
-cat > "$BUNDLE/jucee-engine" <<EOF
+cat > "$BUNDLE/orchard-engine" <<EOF
 #!/bin/sh
 pwd > "$BUNDLE/where"
 sleep 30
 EOF
-chmod +x "$BUNDLE/jucee-engine"
+chmod +x "$BUNDLE/orchard-engine"
 BUNDLE_REAL=$(cd "$BUNDLE" && pwd -P)
 rm -f "$BUNDLE/where"
-"$BUNDLE/supervisor/jucee-supervisor" --port "$PORT" --host 127.0.0.1 --no-peers \
-  --allow-control --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+"$BUNDLE/supervisor/orchard-supervisor" --port "$PORT" --host 127.0.0.1 --no-peers \
+  --allow-control --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/bundle.log" > "$WORK/bundle.stdout" 2>&1 &
 SUP=$!
 for _ in $(seq 1 50); do
@@ -2074,8 +2074,8 @@ sleep 1
 SUP=
 
 rm -f "$BUNDLE/where"
-"$BUNDLE/supervisor/jucee-supervisor" --port "$PORT" --host 127.0.0.1 --no-peers \
-  --allow-control --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+"$BUNDLE/supervisor/orchard-supervisor" --port "$PORT" --host 127.0.0.1 --no-peers \
+  --allow-control --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/bundle.log" --chdir "$WORK" \
   > "$WORK/bundle2.stdout" 2>&1 &
 SUP=$!
@@ -2114,12 +2114,12 @@ chmod +x "$WORK/leader-engine.sh" "$WORK/worker-engine.sh"
 rm -f "$WORK/argv-leader" "$WORK/argv-worker"
 
 "$BIN" --port "$LEADER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/leader.log" \
   --self "$WORK/leader-engine.sh" > "$WORK/leader.out" 2>&1 &
 SUP=$!
 "$BIN" --port "$WORKER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/worker.log" \
   --self "$WORK/worker-engine.sh" > "$WORK/worker.out" 2>&1 &
 SUP2=$!
@@ -2691,7 +2691,7 @@ PH_PORT=$((PORT + 160))
 mkdir -p "$WORK/ph-models"
 : > "$WORK/ph.ini"
 "$BIN" --port "$PH_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/ph-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/ph-models" \
   --registry "$WORK/ph.ini" --log "$WORK/ph.log" > "$WORK/ph.out" 2>&1 &
 PH_PID=$!
 for _ in $(seq 1 50); do
@@ -2892,7 +2892,7 @@ SP_PORT=$((PORT + 220))
 mkdir -p "$WORK/sp-models"
 : > "$WORK/sp.ini"
 "$BIN" --port "$SP_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/sp-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/sp-models" \
   --downloader "$HERE/../engine/download_model.sh" \
   --registry "$WORK/sp.ini" --log "$WORK/sp.log" > "$WORK/sp.out" 2>&1 &
 SP_PID=$!
@@ -3133,12 +3133,12 @@ rm -f "$WORK/argv-gone-worker"
 python3 "$WORK/gone-slow.py" "$GONE_SLOW" > /dev/null 2>&1 &
 GONE_SLOW_PID=$!
 "$BIN" --port "$GONE_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/gone-leader.log" \
   --self "$WORK/gone-leader.sh" > "$WORK/gone-leader.out" 2>&1 &
 GONE_SUP=$!
 "$BIN" --port "$GONE_W" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/gone-worker.log" \
   --self "$WORK/gone-worker.sh" > "$WORK/gone-worker.out" 2>&1 &
 GONE_SUP2=$!
@@ -3183,7 +3183,7 @@ EOF
 chmod +x "$WORK/ctx-engine.sh"
 printf '\n[nocontext]\nmodel = %s/models/DeepSeek-V4.1-Flash-Q2.gguf\n' "$WORK" >> "$WORK/models.ini"
 "$BIN" --port "$CTX_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/ctx.log" \
   --self "$WORK/ctx-engine.sh" > "$WORK/ctx.out" 2>&1 &
 SUP_CTX=$!
@@ -3235,14 +3235,14 @@ TP_WORKER_PORT=$((PORT + 63))
 tp_stubs
 rm -f "$WORK/argv-tp-leader" "$WORK/argv-tp-worker"
 "$BIN" --port "$TP_LEADER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/tp-leader.log" \
   --self "$WORK/tp-leader-engine.sh" > "$WORK/tp-leader.out" 2>&1 &
 SUP_TP_L=$!
 "$BIN" --port "$TP_WORKER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/tp-worker.log" \
-  --self "$WORK/tpw/jucee-engine" > "$WORK/tp-worker.out" 2>&1 &
+  --self "$WORK/tpw/orchard-engine" > "$WORK/tp-worker.out" 2>&1 &
 SUP_TP_W=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$TP_LEADER_PORT/health" \
@@ -3312,7 +3312,7 @@ EOF
 chmod +x "$WORK/tp2-leader-engine.sh"
 rm -f "$WORK/argv-tp-leader" "$WORK/argv-tp-extra"
 "$BIN" --port "$TP2_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/tp2.log" \
   --self "$WORK/tp2-leader-engine.sh" > "$WORK/tp2.out" 2>&1 &
 SUP_TP2=$!
@@ -3392,9 +3392,9 @@ SW_L_PORT=$((PORT + 66))
 SW_W_PORT=$((PORT + 67))
 tp_stubs
 SW_STALE_PORT=$((PORT + 166))
-mkdir -p "$WORK/sw-l/home/.jucee" "$WORK/sw-w/home/.jucee" "$WORK/tpsw"
-printf '{"nodeId":"00000000000000a1"}\n' > "$WORK/sw-l/home/.jucee/node.json"
-printf '{"nodeId":"00000000000000a2"}\n' > "$WORK/sw-w/home/.jucee/node.json"
+mkdir -p "$WORK/sw-l/home/.orchard" "$WORK/sw-w/home/.orchard" "$WORK/tpsw"
+printf '{"nodeId":"00000000000000a1"}\n' > "$WORK/sw-l/home/.orchard/node.json"
+printf '{"nodeId":"00000000000000a2"}\n' > "$WORK/sw-w/home/.orchard/node.json"
 printf '[{"nodeId":"00000000000000a2","host":"127.0.0.1","port":%d}]\n' "$SW_W_PORT" > "$WORK/sw-l/nodes.json"
 cp "$WORK/models.ini" "$WORK/sw-l/models.ini"
 cp "$WORK/models.ini" "$WORK/sw-w/models.ini"
@@ -3438,18 +3438,18 @@ python3 "$HERE/status_say.py" '{"v":1,"t":"state","kind":"tp-rank","state":"serv
 exec sleep 300
 EOF
 chmod +x "$WORK/tpsw/ds4"
-cp "$WORK/tpsw/ds4" "$WORK/tpsw/jucee-engine"
-HOME="$WORK/sw-l/home" JUCEE_TEST_HOST_MEMORY="137438953472 137438953472 4294967296 8589934592 104857600123" \
+cp "$WORK/tpsw/ds4" "$WORK/tpsw/orchard-engine"
+HOME="$WORK/sw-l/home" ORCHARD_TEST_HOST_MEMORY="137438953472 137438953472 4294967296 8589934592 104857600123" \
 "$BIN" --port "$SW_L_PORT" --host 127.0.0.1 --no-advertise --allow-control --nodes-file "$WORK/sw-l/nodes.json" \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/sw-l/models.ini" --log "$WORK/sw-leader.log" \
   --self "$WORK/tp-leader-engine.sh" > "$WORK/sw-leader.out" 2>&1 &
 SUP_SW_L=$!
-HOME="$WORK/sw-w/home" JUCEE_TEST_HOST_MEMORY="137438953472 137438953472 4294967296 8589934592 104857600123" \
+HOME="$WORK/sw-w/home" ORCHARD_TEST_HOST_MEMORY="137438953472 137438953472 4294967296 8589934592 104857600123" \
 "$BIN" --port "$SW_W_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/sw-w/models.ini" --log "$WORK/sw-worker.log" \
-  --self "$WORK/tpsw/jucee-engine" > "$WORK/sw-worker.out" 2>&1 &
+  --self "$WORK/tpsw/orchard-engine" > "$WORK/sw-worker.out" 2>&1 &
 SUP_SW_W=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$SW_L_PORT/health" \
@@ -3595,7 +3595,7 @@ exec python3 "$HERE/legacy_server.py" "\$@"
 EOF
 chmod +x "$WORK/spj-engine.sh"
 "$BIN" --port "$SPJ_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/spj-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/spj-models" \
   --registry "$WORK/spj.ini" --log "$WORK/spj.log" \
   --self "$WORK/spj-engine.sh" > "$WORK/spj.out" 2>&1 &
 SUP_TP_L=$!
@@ -3846,7 +3846,7 @@ PY
 python3 "$WORK/plan-peer.py" "$PLAN_PEER_PORT" &
 SUP_TP_W=$!
 "$BIN" --port "$PLAN_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/plan-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/plan-models" \
   --registry "$WORK/plan-l/models.ini" --log "$WORK/plan.log" \
   --self "$WORK/plan-engine.sh" > "$WORK/plan.out" 2>&1 &
 SUP_TP_L=$!
@@ -4089,7 +4089,7 @@ exec python3 "$HERE/legacy_server.py" "\$@"
 EOF
 chmod +x "$WORK/bname-engine.sh"
 "$BIN" --port "$BNAME_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/bname-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/bname-models" \
   --registry "$WORK/bname.ini" --log "$WORK/bname.log" \
   --self "$WORK/bname-engine.sh" > "$WORK/bname.out" 2>&1 &
 SUP_TP_L=$!
@@ -4155,7 +4155,7 @@ exec python3 "$HERE/legacy_server.py" "\$@"
 EOF
 chmod +x "$WORK/locko-engine.sh"
 DS4_LOCK_FILE="$LOCKO_LOCK" "$BIN" --port "$LOCKO_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/locko-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/locko-models" \
   --registry "$WORK/locko.ini" --log "$WORK/locko.log" \
   --self "$WORK/locko-engine.sh" > "$WORK/locko.out" 2>&1 &
 SUP_TP_L=$!
@@ -4269,12 +4269,12 @@ for _ in $(seq 1 40); do
 done
 rm -f "$WORK/wr-leader-pid" "$WORK/wr-worker-argv"
 DS4_LOCK_FILE="$WORK/wr-leader.lock" "$BIN" --port "$WR_LEADER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/wr-leader.log" \
   --self "$WORK/wr-leader-engine.sh" > "$WORK/wr-leader.out" 2>&1 &
 SUP_TP_L=$!
 DS4_LOCK_FILE="$WR_LOCK" "$BIN" --port "$WR_WORKER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/wr-worker.log" \
   --self "$WORK/wr-worker-engine.sh" > "$WORK/wr-worker.out" 2>&1 &
 SUP_TP_W=$!
@@ -4313,7 +4313,7 @@ exec python3 "$HERE/legacy_server.py" "\$@"
 EOF
 chmod +x "$WORK/wr-busy-engine.sh"
 DS4_LOCK_FILE="$WORK/wr-busy.lock" "$BIN" --port "$WR_BUSY_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/wr-busy.log" \
   --self "$WORK/wr-busy-engine.sh" > "$WORK/wr-busy.out" 2>&1 &
 SUP_TP_W=$!
@@ -4374,7 +4374,7 @@ exec python3 "$HERE/legacy_server.py" "\$@"
 EOF
 chmod +x "$WORK/tps-engine.sh"
 "$BIN" --port "$TPS_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/tps-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/tps-models" \
   --registry "$WORK/tps.ini" --log "$WORK/tps.log" \
   --self "$WORK/tps-engine.sh" > "$WORK/tps.out" 2>&1 &
 SUP_TP_L=$!
@@ -4500,14 +4500,14 @@ dense_frac = 0
 BAL
 rm -f "$WORK/argv-tp-leader" "$WORK/argv-tp-worker"
 "$BIN" --port "$BAL_LEADER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/bal-l/models.ini" --log "$WORK/bal-leader.log" \
   --self "$WORK/tp-leader-engine.sh" > "$WORK/bal-leader.out" 2>&1 &
 SUP_TP_L=$!
 "$BIN" --port "$BAL_WORKER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/bal-w/models.ini" --log "$WORK/bal-worker.log" \
-  --self "$WORK/tpw/jucee-engine" > "$WORK/bal-worker.out" 2>&1 &
+  --self "$WORK/tpw/orchard-engine" > "$WORK/bal-worker.out" 2>&1 &
 SUP_TP_W=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$BAL_LEADER_PORT/health" \
@@ -4713,14 +4713,14 @@ attn_block = 0.125000
 BAL
 rm -f "$WORK/argv-tp-leader" "$WORK/argv-tp-worker"
 "$BIN" --port "$BAL_LEADER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/bal-l/models.ini" --log "$WORK/bal-explore-leader.log" \
   --self "$WORK/tp-leader-engine.sh" > "$WORK/bal-explore-leader.out" 2>&1 &
 SUP_TP_L=$!
 "$BIN" --port "$BAL_WORKER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/bal-w/models.ini" --log "$WORK/bal-explore-worker.log" \
-  --self "$WORK/tpw/jucee-engine" > "$WORK/bal-explore-worker.out" 2>&1 &
+  --self "$WORK/tpw/orchard-engine" > "$WORK/bal-explore-worker.out" 2>&1 &
 SUP_TP_W=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$BAL_LEADER_PORT/health" \
@@ -4794,14 +4794,14 @@ BAL
 done
 rm -f "$WORK/argv-tp-leader" "$WORK/argv-tp-worker"
 "$BIN" --port "$PF_LEADER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/pf-l/models.ini" --log "$WORK/pf-leader.log" \
   --self "$WORK/tp-leader-engine.sh" > "$WORK/pf-leader.out" 2>&1 &
 SUP_PF_L=$!
 "$BIN" --port "$PF_WORKER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/pf-w/models.ini" --log "$WORK/pf-worker.log" \
-  --self "$WORK/tpw/jucee-engine" > "$WORK/pf-worker.out" 2>&1 &
+  --self "$WORK/tpw/orchard-engine" > "$WORK/pf-worker.out" 2>&1 &
 SUP_PF_W=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$PF_LEADER_PORT/health" \
@@ -4857,14 +4857,14 @@ for side in l w; do
 done
 rm -f "$WORK/argv-tp-leader" "$WORK/argv-tp-worker"
 "$BIN" --port "$PF_LEADER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/pf-l/models.ini" --log "$WORK/pf-glm-leader.log" \
   --self "$WORK/tp-leader-engine.sh" > "$WORK/pf-glm-leader.out" 2>&1 &
 SUP_PF_L=$!
 "$BIN" --port "$PF_WORKER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/pf-w/models.ini" --log "$WORK/pf-glm-worker.log" \
-  --self "$WORK/tpw/jucee-engine" > "$WORK/pf-glm-worker.out" 2>&1 &
+  --self "$WORK/tpw/orchard-engine" > "$WORK/pf-glm-worker.out" 2>&1 &
 SUP_PF_W=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$PF_LEADER_PORT/health" \
@@ -4931,14 +4931,14 @@ BAL
 done
 rm -f "$WORK/argv-tp-leader" "$WORK/argv-tp-worker"
 "$BIN" --port "$PF_LEADER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/pf-l/models.ini" --log "$WORK/pf-v41-leader.log" \
   --self "$WORK/tp-leader-engine.sh" > "$WORK/pf-v41-leader.out" 2>&1 &
 SUP_PF_L=$!
 "$BIN" --port "$PF_WORKER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/pf-w/models.ini" --log "$WORK/pf-v41-worker.log" \
-  --self "$WORK/tpw/jucee-engine" > "$WORK/pf-v41-worker.out" 2>&1 &
+  --self "$WORK/tpw/orchard-engine" > "$WORK/pf-v41-worker.out" 2>&1 &
 SUP_PF_W=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$PF_LEADER_PORT/health" \
@@ -5012,14 +5012,14 @@ EOF
 chmod +x "$WORK/tp-attn-leader-engine.sh"
 rm -f "$WORK/argv-tp-leader" "$WORK/argv-tp-worker"
 "$BIN" --port "$PF_LEADER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/pf-l/models.ini" --log "$WORK/pf-attn-leader.log" \
   --self "$WORK/tp-attn-leader-engine.sh" > "$WORK/pf-attn-leader.out" 2>&1 &
 SUP_PF_L=$!
 "$BIN" --port "$PF_WORKER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/pf-w/models.ini" --log "$WORK/pf-attn-worker.log" \
-  --self "$WORK/tpw/jucee-engine" > "$WORK/pf-attn-worker.out" 2>&1 &
+  --self "$WORK/tpw/orchard-engine" > "$WORK/pf-attn-worker.out" 2>&1 &
 SUP_PF_W=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$PF_LEADER_PORT/health" \
@@ -5074,14 +5074,14 @@ BAL
 done
 rm -f "$WORK/argv-tp-leader" "$WORK/argv-tp-worker"
 "$BIN" --port "$PF_LEADER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/pf-l/models.ini" --log "$WORK/pf-rows-leader.log" \
   --self "$WORK/tp-leader-engine.sh" > "$WORK/pf-rows-leader.out" 2>&1 &
 SUP_PF_L=$!
 "$BIN" --port "$PF_WORKER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/pf-w/models.ini" --log "$WORK/pf-rows-worker.log" \
-  --self "$WORK/tpw/jucee-engine" > "$WORK/pf-rows-worker.out" 2>&1 &
+  --self "$WORK/tpw/orchard-engine" > "$WORK/pf-rows-worker.out" 2>&1 &
 SUP_PF_W=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$PF_LEADER_PORT/health" \
@@ -5159,14 +5159,14 @@ EOF
 chmod +x "$WORK/tp-rows-leader-engine.sh"
 rm -f "$WORK/argv-tp-leader" "$WORK/argv-tp-worker"
 "$BIN" --port "$PF_LEADER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/pf-l/models.ini" --log "$WORK/pf-byrows-leader.log" \
   --self "$WORK/tp-rows-leader-engine.sh" > "$WORK/pf-byrows-leader.out" 2>&1 &
 SUP_PF_L=$!
 "$BIN" --port "$PF_WORKER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/pf-w/models.ini" --log "$WORK/pf-byrows-worker.log" \
-  --self "$WORK/tpw/jucee-engine" > "$WORK/pf-byrows-worker.out" 2>&1 &
+  --self "$WORK/tpw/orchard-engine" > "$WORK/pf-byrows-worker.out" 2>&1 &
 SUP_PF_W=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$PF_LEADER_PORT/health" \
@@ -5203,14 +5203,14 @@ extra_env = DS4_V41_TP_ROWS=0
 ' "$WORK/pf-l/models.ini"
 rm -f "$WORK/argv-tp-leader" "$WORK/argv-tp-worker"
 "$BIN" --port "$PF_LEADER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/pf-l/models.ini" --log "$WORK/pf-byrows2-leader.log" \
   --self "$WORK/tp-rows-leader-engine.sh" > "$WORK/pf-byrows2-leader.out" 2>&1 &
 SUP_PF_L=$!
 "$BIN" --port "$PF_WORKER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/pf-w/models.ini" --log "$WORK/pf-byrows2-worker.log" \
-  --self "$WORK/tpw/jucee-engine" > "$WORK/pf-byrows2-worker.out" 2>&1 &
+  --self "$WORK/tpw/orchard-engine" > "$WORK/pf-byrows2-worker.out" 2>&1 &
 SUP_PF_W=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$PF_LEADER_PORT/health" \
@@ -5241,14 +5241,14 @@ rows_rank_min = 3800
 done
 rm -f "$WORK/argv-tp-leader" "$WORK/argv-tp-worker"
 "$BIN" --port "$PF_LEADER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/pf-l/models.ini" --log "$WORK/pf-byrows3-leader.log" \
   --self "$WORK/tp-rows-leader-engine.sh" > "$WORK/pf-byrows3-leader.out" 2>&1 &
 SUP_PF_L=$!
 "$BIN" --port "$PF_WORKER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/pf-w/models.ini" --log "$WORK/pf-byrows3-worker.log" \
-  --self "$WORK/tpw/jucee-engine" > "$WORK/pf-byrows3-worker.out" 2>&1 &
+  --self "$WORK/tpw/orchard-engine" > "$WORK/pf-byrows3-worker.out" 2>&1 &
 SUP_PF_W=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$PF_LEADER_PORT/health" \
@@ -5304,14 +5304,14 @@ BAL
 done
 rm -f "$WORK/argv-tp-leader" "$WORK/argv-tp-worker"
 "$BIN" --port "$PF_LEADER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/pf-l/models.ini" --log "$WORK/pf-qwen-leader.log" \
   --self "$WORK/tp-leader-engine.sh" > "$WORK/pf-qwen-leader.out" 2>&1 &
 SUP_PF_L=$!
 "$BIN" --port "$PF_WORKER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/pf-w/models.ini" --log "$WORK/pf-qwen-worker.log" \
-  --self "$WORK/tpw/jucee-engine" > "$WORK/pf-qwen-worker.out" 2>&1 &
+  --self "$WORK/tpw/orchard-engine" > "$WORK/pf-qwen-worker.out" 2>&1 &
 SUP_PF_W=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$PF_LEADER_PORT/health" \
@@ -5401,14 +5401,14 @@ ps_decode "$WORK/pf-l/tp-balance.ini" ps-c 254 21174.0 9283.9
 ps_decode "$WORK/pf-w/tp-balance.ini" ps-c 130 24444.4 10172.7
 rm -f "$WORK/argv-tp-leader" "$WORK/argv-tp-worker"
 "$BIN" --port "$PF_LEADER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/pf-l/models.ini" --log "$WORK/pf-stable-leader.log" \
   --self "$WORK/tp-leader-engine.sh" > "$WORK/pf-stable-leader.out" 2>&1 &
 SUP_PF_L=$!
 "$BIN" --port "$PF_WORKER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/pf-w/models.ini" --log "$WORK/pf-stable-worker.log" \
-  --self "$WORK/tpw/jucee-engine" > "$WORK/pf-stable-worker.out" 2>&1 &
+  --self "$WORK/tpw/orchard-engine" > "$WORK/pf-stable-worker.out" 2>&1 &
 SUP_PF_W=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$PF_LEADER_PORT/health" \
@@ -5482,14 +5482,14 @@ rp_run() {
   rp_record "$WORK/rp-l" "$1"
   rp_record "$WORK/rp-w" "$1"
   "$BIN" --port "$RP_LEADER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-    --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+    --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
     --registry "$WORK/rp-l/models.ini" --log "$WORK/rp-leader.log" \
     --self "$WORK/rp-leader-engine.sh" > "$WORK/rp-leader.out" 2>&1 &
   SUP_RP_L=$!
   "$BIN" --port "$RP_WORKER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-    --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+    --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
     --registry "$WORK/rp-w/models.ini" --log "$WORK/rp-worker.log" \
-    --self "$WORK/tpw/jucee-engine" > "$WORK/rp-worker.out" 2>&1 &
+    --self "$WORK/tpw/orchard-engine" > "$WORK/rp-worker.out" 2>&1 &
   SUP_RP_W=$!
   for _ in $(seq 1 50); do
     curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$RP_LEADER_PORT/health" \
@@ -5546,14 +5546,14 @@ exec python3 "$HERE/legacy_server.py" "\$@"
 EOF
 chmod +x "$WORK/bs-leader-engine.sh"
 "$BIN" --port "$BS_SUP_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/bs-l/models.ini" --log "$WORK/bs-leader.log" \
   --self "$WORK/bs-leader-engine.sh" > "$WORK/bs-leader.out" 2>&1 &
 SUP_BS_L=$!
 "$BIN" --port "$RP_WORKER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/bs-w/models.ini" --log "$WORK/bs-worker.log" \
-  --self "$WORK/tpw/jucee-engine" > "$WORK/bs-worker.out" 2>&1 &
+  --self "$WORK/tpw/orchard-engine" > "$WORK/bs-worker.out" 2>&1 &
 SUP_BS_W=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$BS_SUP_PORT/health" \
@@ -5617,9 +5617,9 @@ BS_PA_PID=$!
 python3 "$WORK/bs-peer.py" "$BS_PEER_B" "$WORK/bs-b.json" &
 BS_PB_PID=$!
 DS4_TP_BALANCE_BATCH_SCALE=0 "$BIN" --port "$BS_SUP_ROLLBACK_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/bs-l/models.ini" --log "$WORK/bs-rb.log" \
-  --self "$WORK/tpw/jucee-engine" > "$WORK/bs-rb.out" 2>&1 &
+  --self "$WORK/tpw/orchard-engine" > "$WORK/bs-rb.out" 2>&1 &
 SUP_BS_RB=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$BS_PEER_A/x" \
@@ -5761,9 +5761,9 @@ else
 fi
 BS_SUP_FJRB_PORT=$((PORT + 434))
 DS4_TP_BALANCE_FAST_JUMP=0 "$BIN" --port "$BS_SUP_FJRB_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/bs-l/models.ini" --log "$WORK/bs-fjrb.log" \
-  --self "$WORK/tpw/jucee-engine" > "$WORK/bs-fjrb.out" 2>&1 &
+  --self "$WORK/tpw/orchard-engine" > "$WORK/bs-fjrb.out" 2>&1 &
 SUP_BS_FJRB=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$BS_SUP_FJRB_PORT/health" && break
@@ -5894,7 +5894,7 @@ python3 "$WORK/mem-peer.py" "$MEM_PEER_PORT" "$WORK/mem-peer-budget" "$WORK/mem-
 SUP_TP_W=$!
 rm -f "$WORK/argv-tp-leader"
 "$BIN" --port "$MEM_LEADER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/mem-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/mem-models" \
   --registry "$WORK/mem-l/models.ini" --log "$WORK/mem-leader.log" \
   --self "$WORK/tp-leader-engine.sh" > "$WORK/mem-leader.out" 2>&1 &
 SUP_TP_L=$!
@@ -6283,7 +6283,7 @@ echo "\$@" > "$WORK/argv-fol-worker"
 exec python3 "$HERE/fake_model_server.py" "\$@"
 EOF
 chmod +x "$WORK/fol-leader-engine.sh" "$WORK/folw/ds4"
-cp "$WORK/folw/ds4" "$WORK/folw/jucee-engine"
+cp "$WORK/folw/ds4" "$WORK/folw/orchard-engine"
 cat > "$WORK/fol-peer.py" <<'PY'
 import json, sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -6325,21 +6325,21 @@ class H(BaseHTTPRequestHandler):
         self.send(202, {"state": "loading"})
 HTTPServer(("127.0.0.1", port), H).serve_forever()
 PY
-mkdir -p "$WORK/fol-l-home/.jucee" "$WORK/fol-w-home/.jucee"
-printf '{"nodeId":"eeee3333eeee3333","friendlyName":"Fol Lead"}\n' > "$WORK/fol-l-home/.jucee/node.json"
-printf '{"nodeId":"ffff4444ffff4444","friendlyName":"Fol Work"}\n' > "$WORK/fol-w-home/.jucee/node.json"
+mkdir -p "$WORK/fol-l-home/.orchard" "$WORK/fol-w-home/.orchard"
+printf '{"nodeId":"eeee3333eeee3333","friendlyName":"Fol Lead"}\n' > "$WORK/fol-l-home/.orchard/node.json"
+printf '{"nodeId":"ffff4444ffff4444","friendlyName":"Fol Work"}\n' > "$WORK/fol-w-home/.orchard/node.json"
 printf '[{"nodeId":"ffff4444ffff4444","name":"Fol Work","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' \
   "$FOL_W_PORT" > "$WORK/fol-l/nodes.json"
 HOME="$WORK/fol-l-home" "$BIN" --port "$FOL_L_PORT" --host 127.0.0.1 --no-advertise --service "_ds4fol$PORT._tcp" \
   --nodes-file "$WORK/fol-l/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/fol-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/fol-models" \
   --registry "$WORK/fol-l/models.ini" --log "$WORK/fol-leader.log" \
   --self "$WORK/fol-leader-engine.sh" > "$WORK/fol-leader.out" 2>&1 &
 SUP_TP_L=$!
 HOME="$WORK/fol-w-home" "$BIN" --port "$FOL_W_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/fol-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/fol-models" \
   --registry "$WORK/fol-w/models.ini" --log "$WORK/fol-worker.log" \
-  --self "$WORK/folw/jucee-engine" > "$WORK/fol-worker.out" 2>&1 &
+  --self "$WORK/folw/orchard-engine" > "$WORK/fol-worker.out" 2>&1 &
 SUP_TP_W=$!
 python3 "$WORK/fol-peer.py" "$FOL_P1" "$WORK/fol-p1.log" 128 120 0 0 0 0 &
 FOL_P1_PID=$!
@@ -6710,18 +6710,18 @@ cat > "$WORK/tpm/ds4" <<EOF
 echo "\$@" > "$WORK/argv-tpm-worker"
 exec sleep 600
 EOF
-cp "$WORK/tpm/ds4" "$WORK/tpm/jucee-engine"
-chmod +x "$WORK/tpm-leader-engine.sh" "$WORK/tpm/ds4" "$WORK/tpm/jucee-engine"
+cp "$WORK/tpm/ds4" "$WORK/tpm/orchard-engine"
+chmod +x "$WORK/tpm-leader-engine.sh" "$WORK/tpm/ds4" "$WORK/tpm/orchard-engine"
 rm -f "$WORK/argv-tpm-leader" "$WORK/argv-tpm-worker"
 "$BIN" --port "$TPM_LEADER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/tpm-leader.log" \
   --self "$WORK/tpm-leader-engine.sh" > "$WORK/tpm-leader.out" 2>&1 &
 SUP_TP_L=$!
 "$BIN" --port "$TPM_WORKER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/tpm-worker.log" \
-  --self "$WORK/tpm/jucee-engine" > "$WORK/tpm-worker.out" 2>&1 &
+  --self "$WORK/tpm/orchard-engine" > "$WORK/tpm-worker.out" 2>&1 &
 SUP_TP_W=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$TPM_LEADER_PORT/health" \
@@ -6846,18 +6846,18 @@ cat > "$WORK/dsp/ds4" <<EOF
 echo "\$@" > "$WORK/argv-dsp-worker"
 exec sleep 600
 EOF
-cp "$WORK/dsp/ds4" "$WORK/dsp/jucee-engine"
-chmod +x "$WORK/dsp-leader-engine.sh" "$WORK/dsp/ds4" "$WORK/dsp/jucee-engine"
+cp "$WORK/dsp/ds4" "$WORK/dsp/orchard-engine"
+chmod +x "$WORK/dsp-leader-engine.sh" "$WORK/dsp/ds4" "$WORK/dsp/orchard-engine"
 rm -f "$WORK/argv-dsp-leader" "$WORK/argv-dsp-worker"
 "$BIN" --port "$DSP_LEADER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/dsp-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/dsp-models" \
   --registry "$WORK/models.ini" --log "$WORK/dsp-leader.log" \
   --self "$WORK/dsp-leader-engine.sh" > "$WORK/dsp-leader.out" 2>&1 &
 SUP_DSP_L=$!
 "$BIN" --port "$DSP_WORKER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/dsp-worker-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/dsp-worker-models" \
   --registry "$WORK/models.ini" --log "$WORK/dsp-worker.log" \
-  --self "$WORK/dsp/jucee-engine" > "$WORK/dsp-worker.out" 2>&1 &
+  --self "$WORK/dsp/orchard-engine" > "$WORK/dsp-worker.out" 2>&1 &
 SUP_DSP_W=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$DSP_LEADER_PORT/health" \
@@ -7065,18 +7065,18 @@ cat > "$WORK/gpo/ds4" <<EOF
 echo "\$@" > "$WORK/argv-gpo-worker"
 exec sleep 600
 EOF
-cp "$WORK/gpo/ds4" "$WORK/gpo/jucee-engine"
-chmod +x "$WORK/gpo-leader-engine.sh" "$WORK/gpo/ds4" "$WORK/gpo/jucee-engine"
+cp "$WORK/gpo/ds4" "$WORK/gpo/orchard-engine"
+chmod +x "$WORK/gpo-leader-engine.sh" "$WORK/gpo/ds4" "$WORK/gpo/orchard-engine"
 rm -f "$WORK/argv-gpo-leader" "$WORK/argv-gpo-worker"
 "$BIN" --port "$GPO_LEADER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/gpo-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/gpo-models" \
   --registry "$WORK/models.ini" --log "$WORK/gpo-leader.log" \
   --self "$WORK/gpo-leader-engine.sh" > "$WORK/gpo-leader.out" 2>&1 &
 SUP_GPO_L=$!
 "$BIN" --port "$GPO_WORKER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/gpo-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/gpo-models" \
   --registry "$WORK/models.ini" --log "$WORK/gpo-worker.log" \
-  --self "$WORK/gpo/jucee-engine" > "$WORK/gpo-worker.out" 2>&1 &
+  --self "$WORK/gpo/orchard-engine" > "$WORK/gpo-worker.out" 2>&1 &
 SUP_GPO_W=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$GPO_LEADER_PORT/health" \
@@ -7287,18 +7287,18 @@ cat > "$WORK/pst-l/engine.sh" <<EOF
 echo "\$@" > "$WORK/argv-pst-lead"
 exec python3 "$HERE/legacy_server.py" "\$@"
 EOF
-cp "$WORK/pst-w/ds4" "$WORK/pst-w/jucee-engine"
-chmod +x "$WORK/pst-l/ds4" "$WORK/pst-l/engine.sh" "$WORK/pst-w/ds4" "$WORK/pst-w/jucee-engine"
+cp "$WORK/pst-w/ds4" "$WORK/pst-w/orchard-engine"
+chmod +x "$WORK/pst-l/ds4" "$WORK/pst-l/engine.sh" "$WORK/pst-w/ds4" "$WORK/pst-w/orchard-engine"
 rm -f "$WORK/argv-pst-l" "$WORK/argv-pst-w" "$WORK/argv-pst-lead"
 "$BIN" --port "$PST_L_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/dsp-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/dsp-models" \
   --registry "$WORK/models.ini" --log "$WORK/pst-l.log" \
   --self "$WORK/pst-l/engine.sh" > "$WORK/pst-l.out" 2>&1 &
 SUP_PST_L=$!
 "$BIN" --port "$PST_W_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/dsp-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/dsp-models" \
   --registry "$WORK/models.ini" --log "$WORK/pst-w.log" \
-  --self "$WORK/pst-w/jucee-engine" > "$WORK/pst-w.out" 2>&1 &
+  --self "$WORK/pst-w/orchard-engine" > "$WORK/pst-w.out" 2>&1 &
 SUP_PST_W=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$PST_L_PORT/health" \
@@ -7461,7 +7461,7 @@ TPL_WORKER_PORT=$((PORT + 69))
 [ -f "$WORK/models/DeepSeek-V4-Flash.gguf" ] \
   || python3 "$HERE/make_fake_gguf.py" --set smoke "$WORK/models" >/dev/null 2>&1
 mkdir -p "$WORK/tpl-leader"
-cat > "$WORK/tpl-leader/jucee-engine" <<EOF
+cat > "$WORK/tpl-leader/orchard-engine" <<EOF
 #!/bin/sh
 echo "ds4-tp: waiting for worker on 0.0.0.0:9911 ..." >&2
 python3 "$HERE/status_say.py" '{"v":1,"t":"link","shape":"device","device":"rdma_en1","layer":"Thunderbolt","lanes":8,"gbps":80}'
@@ -7478,18 +7478,18 @@ cat > "$WORK/tpl/ds4" <<'EOF'
 #!/bin/sh
 exec sleep 600
 EOF
-cp "$WORK/tpl/ds4" "$WORK/tpl/jucee-engine"
+cp "$WORK/tpl/ds4" "$WORK/tpl/orchard-engine"
 cp "$WORK/tpl/ds4" "$WORK/tpl-leader/ds4"
-chmod +x "$WORK/tpl-leader/jucee-engine" "$WORK/tpl-leader/ds4" "$WORK/tpl/ds4" "$WORK/tpl/jucee-engine"
+chmod +x "$WORK/tpl-leader/orchard-engine" "$WORK/tpl-leader/ds4" "$WORK/tpl/ds4" "$WORK/tpl/orchard-engine"
 "$BIN" --port "$TPL_LEADER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/tpl-leader.log" \
-  --self "$WORK/tpl-leader/jucee-engine" > "$WORK/tpl-leader.out" 2>&1 &
+  --self "$WORK/tpl-leader/orchard-engine" > "$WORK/tpl-leader.out" 2>&1 &
 SUP_TP_L=$!
 "$BIN" --port "$TPL_WORKER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/tpl-worker.log" \
-  --self "$WORK/tpl/jucee-engine" > "$WORK/tpl-worker.out" 2>&1 &
+  --self "$WORK/tpl/orchard-engine" > "$WORK/tpl-worker.out" 2>&1 &
 SUP_TP_W=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$TPL_LEADER_PORT/health" \
@@ -7569,18 +7569,18 @@ sleep 1
 printf 'tp worker: tp rdma: no IPv4-mapped GID on the active port' >&2
 exit 1
 EOF
-cp "$WORK/tpfw/ds4" "$WORK/tpfw/jucee-engine"
-chmod +x "$WORK/tpf-leader-engine.sh" "$WORK/tpfw/ds4" "$WORK/tpfw/jucee-engine"
+cp "$WORK/tpfw/ds4" "$WORK/tpfw/orchard-engine"
+chmod +x "$WORK/tpf-leader-engine.sh" "$WORK/tpfw/ds4" "$WORK/tpfw/orchard-engine"
 rm -f "$WORK/tpf-leader-pid"
 "$BIN" --port "$TPF_LEADER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/tpf-leader.log" \
   --self "$WORK/tpf-leader-engine.sh" > "$WORK/tpf-leader.out" 2>&1 &
 SUP_TP_L=$!
 "$BIN" --port "$TPF_WORKER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/tpf-worker.log" \
-  --self "$WORK/tpfw/jucee-engine" > "$WORK/tpf-worker.out" 2>&1 &
+  --self "$WORK/tpfw/orchard-engine" > "$WORK/tpf-worker.out" 2>&1 &
 SUP_TP_W=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$TPF_LEADER_PORT/health" \
@@ -7636,13 +7636,13 @@ EOF
 chmod +x "$WORK/route-leader.sh" "$WORK/route-worker.sh"
 rm -f "$WORK/route-joined" "$WORK/argv-route-worker"
 "$BIN" --port "$ROUTE_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/route-leader.log" \
   --nodes-file "$WORK/route-leader-nodes.json" \
   --self "$WORK/route-leader.sh" > "$WORK/route-leader.out" 2>&1 &
 SUP_ROUTE=$!
 "$BIN" --port "$ROUTE_WORKER" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/route-worker.log" \
   --nodes-file "$WORK/route-worker-nodes.json" \
   --self "$WORK/route-worker.sh" > "$WORK/route-worker.out" 2>&1 &
@@ -7722,13 +7722,13 @@ exec sleep 100000
 EOF
 chmod +x "$WORK/rr-leader.sh" "$WORK/rr-worker.sh"
 "$BIN" --port "$RR_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/rr-leader.log" \
   --nodes-file "$WORK/rr-leader-nodes.json" \
   --self "$WORK/rr-leader.sh" > "$WORK/rr-leader.out" 2>&1 &
 SUP_RR=$!
 "$BIN" --port "$RR_WORKER" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/rr-worker.log" \
   --nodes-file "$WORK/rr-worker-nodes.json" \
   --self "$WORK/rr-worker.sh" > "$WORK/rr-worker.out" 2>&1 &
@@ -7787,8 +7787,8 @@ cat > "$WORK/xa-engine.sh" <<EOF
 for a in "\$@"; do
   if [ "\$a" = "--bogus" ]; then
     echo '{"v":1,"t":"refused_option","option":"--bogus"}'
-    echo "jucee-engine: unknown option: --bogus" >&2
-    echo "usage: jucee-engine [options]" >&2
+    echo "orchard-engine: unknown option: --bogus" >&2
+    echo "usage: orchard-engine [options]" >&2
     exit 2
   fi
 done
@@ -7800,7 +7800,7 @@ chmod +x "$WORK/xa-engine.sh"
 cp "$WORK/models.ini" "$WORK/xa.ini"
 rm -f "$WORK/xa-argv"
 "$BIN" --port "$XA_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/xa.ini" --log "$WORK/xa.log" \
   --nodes-file "$WORK/xa-nodes.json" \
   --self "$WORK/xa-engine.sh" > "$WORK/xa.out" 2>&1 &
@@ -7855,13 +7855,13 @@ EOF
 chmod +x "$WORK/pwd-leader.sh" "$WORK/pwd-worker.sh"
 rm -f "$WORK/pwd-leader-pid" "$WORK/pwd-worker-pid"
 "$BIN" --port "$PWD_LEADER" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/pwd-leader.log" \
   --nodes-file "$WORK/pwd-leader-nodes.json" \
   --self "$WORK/pwd-leader.sh" > "$WORK/pwd-leader.out" 2>&1 &
 SUP_TP_L=$!
 "$BIN" --port "$PWD_WORKER" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/pwd-worker.log" \
   --nodes-file "$WORK/pwd-worker-nodes.json" \
   --self "$WORK/pwd-worker.sh" > "$WORK/pwd-worker.out" 2>&1 &
@@ -7941,7 +7941,7 @@ exit 0
 EOF
 chmod +x "$WORK/inj-engine.sh"
 "$BIN" --port "$INJ_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/inj-models.ini" --log "$WORK/inj.log" \
   --self "$WORK/inj-engine.sh" > "$WORK/inj.out" 2>&1 &
 SUP_INJ=$!
@@ -8017,7 +8017,7 @@ EOF
 chmod +x "$WORK/puller-engine.sh"
 rm -f "$WORK/argv-puller"
 "$BIN" --port "$PULLER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$PULLER_MODELS" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$PULLER_MODELS" \
   --registry "$WORK/puller-models.ini" --log "$WORK/puller.log" \
   --self "$WORK/puller-engine.sh" > "$WORK/puller.out" 2>&1 &
 SUP3=$!
@@ -8027,7 +8027,7 @@ for _ in $(seq 1 50); do
 done
 
 "$BIN" --port "$LEADER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/leader2.log" \
   --self "$WORK/leader-engine.sh" > "$WORK/leader2.out" 2>&1 &
 SUP=$!
@@ -8189,7 +8189,7 @@ for _ in $(seq 1 80); do
   sleep 0.25
 done
 "$BIN" --port "$LEADER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/leader3.log" \
   --self "$WORK/leader-engine.sh" > "$WORK/leader3.out" 2>&1 &
 SUP=$!
@@ -8268,7 +8268,7 @@ for _ in $(seq 1 50); do
   sleep 0.1
 done
 "$BIN" --port "$LEADER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/leader4.log" \
   --nodes-file "$WORK/leader4-nodes.json" \
   --self "$WORK/leader-engine.sh" > "$WORK/leader4.out" 2>&1 &
@@ -8367,7 +8367,7 @@ cat > "$WORK/chat-nodes.json" <<EOF
 EOF
 "$BIN" --port "$CHAT_PORT" --host 127.0.0.1 --allow-control --no-advertise \
   --service "_ds4chat$CHAT_PORT._tcp" \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/chat.log" \
   --self "$WORK/child.sh" --nodes-file "$WORK/chat-nodes.json" > "$WORK/chat.out" 2>&1 &
 SUP_CHAT=$!
@@ -8479,7 +8479,7 @@ cat > "$WORK/quote-nodes.json" <<EOF
 [{"nodeId":"seed","name":"a machine to be renamed by its own answer","host":"127.0.0.1","port":$QUOTE_PEER,"model":"","seenAt":0}]
 EOF
 "$BIN" --port "$QUOTE_PORT" --host 127.0.0.1 --no-advertise --service "_ds4quote$PORT._tcp" \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/quote.log" \
   --nodes-file "$WORK/quote-nodes.json" > "$WORK/quote.out" 2>&1 &
 SUP_QUOTE=$!
@@ -8511,7 +8511,7 @@ kill "$SUP_QUOTE" 2>/dev/null
 sleep 1
 SUP_QUOTE=
 "$BIN" --port "$QUOTE_PORT" --host 127.0.0.1 --no-advertise --service "_ds4quote$PORT._tcp" \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/quote2.log" \
   --nodes-file "$WORK/quote-nodes.json" > "$WORK/quote2.out" 2>&1 &
 SUP_QUOTE=$!
@@ -8542,12 +8542,12 @@ EOF
 chmod +x "$WORK/lead-engine.sh"
 rm -f "$WORK/argv-lead"
 "$BIN" --port "$LEAD_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/lead.log" \
   --self "$WORK/lead-engine.sh" > "$WORK/lead.out" 2>&1 &
 SUPL=$!
 "$BIN" --port "$HOP_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/hop.log" \
   --self "$WORK/child.sh" > "$WORK/hop.out" 2>&1 &
 SUPH=$!
@@ -8634,7 +8634,7 @@ if ! curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:${HOP_PORT:-1}/health"
   [ -f "$WORK/models/DeepSeek-V4-Flash.gguf" ] \
     || python3 "$HERE/make_fake_gguf.py" --set smoke "$WORK/models" >/dev/null 2>&1
   "$BIN" --port "$HOP_PORT" --host 127.0.0.1 --no-peers --allow-control \
-    --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+    --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
     --registry "$WORK/models.ini" --log "$WORK/hop.log" \
     --self "$WORK/child.sh" > "$WORK/hop.out" 2>&1 &
   SUPH=$!
@@ -8655,7 +8655,7 @@ EOF
 chmod +x "$WORK/bare-engine.sh"
 rm -f "$WORK/argv-bare"
 "$BIN" --port "$BARE_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$BARE_MODELS" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$BARE_MODELS" \
   --registry "$WORK/bare-models.ini" --log "$WORK/bare.log" \
   --self "$WORK/bare-engine.sh" > "$WORK/bare.out" 2>&1 &
 SUP_BARE=$!
@@ -8702,7 +8702,7 @@ EOF
 chmod +x "$WORK/ask-engine.sh"
 rm -f "$WORK/argv-ask"
 "$BIN" --port "$ASK_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$ASK_MODELS" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$ASK_MODELS" \
   --registry "$WORK/ask-models.ini" --log "$WORK/ask.log" \
   --self "$WORK/ask-engine.sh" > "$WORK/ask.out" 2>&1 &
 SUP_ASK=$!
@@ -8771,7 +8771,7 @@ exec python3 "$HERE/legacy_server.py" "\$@"
 EOF
 chmod +x "$WORK/metrics-child.sh"
 "$BIN" --port "$PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/metrics.log" \
   --self "$WORK/metrics-child.sh" > "$WORK/metrics.out" 2>&1 &
 SUP=$!
@@ -8904,7 +8904,7 @@ printf '[maker]\nmodel = %s/samp/maker/DeepSeek-V4-Flash.gguf\nctx = 8192\ntop_k
   >> "$WORK/samp/models.ini"
 printf 'temperature = 0.6\n' > "$WORK/samp/engine.ini"
 "$BIN" --port "$SAMP_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/samp/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/samp/models" \
   --registry "$WORK/samp/models.ini" --log "$WORK/samp.log" \
   --self "$WORK/child.sh" > "$WORK/samp.out" 2>&1 &
 SUPS=$!
@@ -9030,7 +9030,7 @@ EOF
 chmod +x "$WORK/args-engine.sh"
 rm -f "$WORK/args-argv"
 "$BIN" --port "$ARGS_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/args.ini" --log "$WORK/args.log" \
   --self "$WORK/args-engine.sh" > "$WORK/args.out" 2>&1 &
 SUP10=$!
@@ -9120,7 +9120,7 @@ EOF
 chmod +x "$WORK/kv-engine.sh"
 rm -f "$WORK/kv-argv" "$WORK/kv/engine.ini"
 "$BIN" --port "$KV_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/kv/models.ini" --log "$WORK/kv.log" \
   --self "$WORK/kv-engine.sh" > "$WORK/kv.out" 2>&1 &
 SUPKV=$!
@@ -9194,10 +9194,10 @@ GIVENCHECK
 [ $? = 0 ] && ok "a suite's machine has the memory the suite gives it, whatever this Mac holds" \
            || bad "a suite's machine has the memory the suite gives it, whatever this Mac holds" \
                 "$(curl -s --noproxy '*' "http://127.0.0.1:$KV_PORT/supervisor" | head -c 400)"
-grep -q 'JUCEE_TEST_HOST_MEMORY is in effect: physical 137438953472, usable 137438953472, wired 4294967296, app 8589934592, gpu 128849018880' "$WORK/sup.log" \
+grep -q 'ORCHARD_TEST_HOST_MEMORY is in effect: physical 137438953472, usable 137438953472, wired 4294967296, app 8589934592, gpu 128849018880' "$WORK/sup.log" \
   && ok "the log says the suite's memory is given rather than read, naming the five figures" \
   || bad "the log says the suite's memory is given rather than read, naming the five figures" \
-       "$(grep JUCEE_TEST_HOST_MEMORY "$WORK/sup.log" | tail -1)"
+       "$(grep ORCHARD_TEST_HOST_MEMORY "$WORK/sup.log" | tail -1)"
 MEM_PORT=$((PORT + 80))
 host_memory_ignored() {
   why=$1
@@ -9205,8 +9205,8 @@ host_memory_ignored() {
   port=$3
   dir=$WORK/mem-$port
   mkdir -p "$dir"
-  JUCEE_TEST_HOST_MEMORY="$val" "$BIN" --port "$port" --host 127.0.0.1 --no-peers \
-    --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  ORCHARD_TEST_HOST_MEMORY="$val" "$BIN" --port "$port" --host 127.0.0.1 --no-peers \
+    --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
     --registry "$WORK/models.ini" --log "$dir/sup.log" > "$dir/out" 2>&1 &
   pid=$!
   for _ in $(seq 1 50); do
@@ -9217,21 +9217,21 @@ host_memory_ignored() {
   kill "$pid" 2>/dev/null
   sleep 0.3
   python3 -c 'import json,sys; sys.exit(0 if json.loads(sys.argv[1])["host"].get("memoryPhysicalBytes") != 1000 else 1)' "$host" \
-    && grep -q "JUCEE_TEST_HOST_MEMORY ignored: $why" "$dir/sup.log"
+    && grep -q "ORCHARD_TEST_HOST_MEMORY ignored: $why" "$dir/sup.log"
 }
 host_memory_ignored "trailing text after five numbers" "1000 1000 100 100 100 extra" "$MEM_PORT" \
   && ok "trailing text after five numbers is refused and the log says why" \
   || bad "trailing text after five numbers is refused and the log says why" \
-       "$(grep JUCEE_TEST_HOST_MEMORY "$WORK/mem-$MEM_PORT/sup.log" | tail -1)"
+       "$(grep ORCHARD_TEST_HOST_MEMORY "$WORK/mem-$MEM_PORT/sup.log" | tail -1)"
 host_memory_ignored "wired 600 plus app 18446744073709551115 is greater than physical 1000" \
   "1000 1000 600 18446744073709551115 1000" "$((MEM_PORT + 1))" \
   && ok "wired plus app that wraps past physical is refused and the log says why" \
   || bad "wired plus app that wraps past physical is refused and the log says why" \
-       "$(grep JUCEE_TEST_HOST_MEMORY "$WORK/mem-$((MEM_PORT + 1))/sup.log" | tail -1)"
+       "$(grep ORCHARD_TEST_HOST_MEMORY "$WORK/mem-$((MEM_PORT + 1))/sup.log" | tail -1)"
 host_memory_ignored "wired is 0" "1000 1000 0 100 100" "$((MEM_PORT + 2))" \
   && ok "a wired baseline of 0 is refused and the log says why" \
   || bad "a wired baseline of 0 is refused and the log says why" \
-       "$(grep JUCEE_TEST_HOST_MEMORY "$WORK/mem-$((MEM_PORT + 2))/sup.log" | tail -1)"
+       "$(grep ORCHARD_TEST_HOST_MEMORY "$WORK/mem-$((MEM_PORT + 2))/sup.log" | tail -1)"
 curl -s --noproxy '*' -o /dev/null -X POST -H 'Content-Type: application/json' \
   -d '{"kvMemCache":"5GB","kvDiskDir":"/tmp/kv-checkpoints","kvDiskSpaceMb":"8192","kvCacheMinTokens":"1024","kvCacheRejectDifferentQuant":"true","batchedSession":"3","memoryGuardAggressive":"true"}' \
   "http://127.0.0.1:$KV_PORT/engine"
@@ -9363,7 +9363,7 @@ kill "$SUPKV" 2>/dev/null
 sleep 1
 SUPKV=
 "$BIN" --port "$KV_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/kv/models.ini" --log "$WORK/kv.log" \
   --self "$WORK/kv-engine.sh" > "$WORK/kv2.out" 2>&1 &
 SUPKV=$!
@@ -9386,10 +9386,10 @@ printf '%s' "$cleared" | grep -q '"kvMemCache":""' \
   && ok "and an empty one is not passed at all" \
   || bad "and an empty one is not passed at all" "$cleared"
 tilde_saved=$(curl -s --noproxy '*' -X POST -H 'Content-Type: application/json' \
-  -d '{"kvDiskDir":"~/Library/Caches/jucee"}' \
+  -d '{"kvDiskDir":"~/Library/Caches/orchard"}' \
   "http://127.0.0.1:$KV_PORT/engine")
-printf '%s' "$tilde_saved" | grep -qF "\"kvDiskDir\":\"$HOME/Library/Caches/jucee\"" \
-  && grep -qxF "kv_disk_dir = $HOME/Library/Caches/jucee" "$WORK/kv/engine.ini" 2>/dev/null \
+printf '%s' "$tilde_saved" | grep -qF "\"kvDiskDir\":\"$HOME/Library/Caches/orchard\"" \
+  && grep -qxF "kv_disk_dir = $HOME/Library/Caches/orchard" "$WORK/kv/engine.ini" 2>/dev/null \
   && ok "a typed ~/ cache folder expands to HOME when saved" \
   || bad "a typed ~/ cache folder expands to HOME when saved" "$tilde_saved | $(cat "$WORK/kv/engine.ini" 2>/dev/null)"
 rm -f "$WORK/kv-argv"
@@ -9399,7 +9399,7 @@ for _ in $(seq 1 40); do
   [ -s "$WORK/kv-argv" ] && break
   sleep 0.25
 done
-python3 - "$WORK/kv-argv" "$HOME/Library/Caches/jucee" <<'TILDEARGV'
+python3 - "$WORK/kv-argv" "$HOME/Library/Caches/orchard" <<'TILDEARGV'
 import sys
 argv = open(sys.argv[1]).read().split()
 assert '--kv-disk-dir' in argv and argv[argv.index('--kv-disk-dir') + 1] == sys.argv[2], argv
@@ -9416,7 +9416,7 @@ sleep 1
 SUPKV=
 printf 'kv_disk_dir = ~/from-ini-cache\n' > "$WORK/kv/engine.ini"
 "$BIN" --port "$KV_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/kv/models.ini" --log "$WORK/kv.log" \
   --self "$WORK/kv-engine.sh" > "$WORK/kv3.out" 2>&1 &
 SUPKV=$!
@@ -9440,7 +9440,7 @@ mkdir -p "$PICK_HOME/sub/one" "$PICK_HOME/sub/two"
 printf 'weights\n' > "$PICK_HOME/not-a-folder.gguf"
 ln -sfn /etc "$PICK_HOME/link-out"
 HOME="$PICK_HOME" "$BIN" --port "$PICK_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$PICK_HOME" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$PICK_HOME" \
   --registry "$WORK/pick/models.ini" --log "$WORK/pick.log" \
   --self "$WORK/child.sh" > "$WORK/pick.out" 2>&1 &
 SUPPICK=$!
@@ -9478,7 +9478,7 @@ printf '%s' "$nowhere" | grep -q 'no folder by that name' \
   || bad "and a folder that is not there says which nothing it is" "$nowhere"
 
 outfile=$(curl -s -m 4 --noproxy '*' "http://127.0.0.1:$PICK_PORT/engine/directories?path=%2Fetc%2Fhosts")
-outgone=$(curl -s -m 4 --noproxy '*' "http://127.0.0.1:$PICK_PORT/engine/directories?path=%2Fno-such-folder-jucee")
+outgone=$(curl -s -m 4 --noproxy '*' "http://127.0.0.1:$PICK_PORT/engine/directories?path=%2Fno-such-folder-orchard")
 printf '%s' "$outfile" | grep -q 'your home' && printf '%s' "$outgone" | grep -q 'your home' \
   && ! printf '%s%s' "$outfile" "$outgone" | grep -q 'not a folder\|no folder by that name' \
   && ok "outside the roots a file and a missing path get the roots' sentence, not what is there" \
@@ -9730,7 +9730,7 @@ EOF
 chmod +x "$WORK/draft-engine.sh"
 rm -f "$WORK/draft-argv"
 "$BIN" --port "$DRAFT_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/draft/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/draft/models" \
   --registry "$WORK/draft/models.ini" --log "$WORK/draft.log" \
   --self "$WORK/draft-engine.sh" > "$WORK/draft.out" 2>&1 &
 SUPDRAFT=$!
@@ -9976,7 +9976,7 @@ EOF
 chmod +x "$WORK/worker-only.sh"
 [ -n "${SUP:-}" ] && { kill "$SUP" 2>/dev/null; wait "$SUP" 2>/dev/null; SUP=; }
 "$BIN" --port "$PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/workeronly.log" \
   --self "$WORK/worker-only.sh" > "$WORK/workeronly.out" 2>&1 &
 SUP=$!
@@ -10058,7 +10058,7 @@ echo "== the log is the end of the file, and the peer's log is readable =="
 if [ -n "${SUP:-}" ]; then kill $SUP 2>/dev/null; sleep 1; SUP=; fi
 printf 'FIRST LINE MARKER\n' > "$WORK/read.log"
 "$BIN" --port "$PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/read.log" \
   --self "$WORK/child.sh" > "$WORK/read.out" 2>&1 &
 SUP=$!
@@ -10139,7 +10139,7 @@ echo "== a log mark reads on through the log's rotation =="
 if [ -n "${SUP:-}" ]; then kill $SUP 2>/dev/null; sleep 1; SUP=; fi
 rm -f "$WORK/rot.log" "$WORK/rot.log.1"
 "$BIN" --port "$PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/rot.log" --log-rotate-bytes 300000 \
   --self "$WORK/child.sh" > "$WORK/rot.out" 2>&1 &
 SUP=$!
@@ -10202,10 +10202,10 @@ SUP=
 
 echo
 echo "== a machine in a cluster stages only a build signed with its key =="
-if [ ! -f "$WORK/share/Jucee.app.zip" ]; then
-  mkdir -p "$WORK/share" "$WORK/fake/Jucee.app/Contents"
-  printf 'a plist\n' > "$WORK/fake/Jucee.app/Contents/Info.plist"
-  ( cd "$WORK/fake" && /usr/bin/ditto -c -k --keepParent Jucee.app "$WORK/share/Jucee.app.zip" )
+if [ ! -f "$WORK/share/Orchard.app.zip" ]; then
+  mkdir -p "$WORK/share" "$WORK/fake/Orchard.app/Contents"
+  printf 'a plist\n' > "$WORK/fake/Orchard.app/Contents/Info.plist"
+  ( cd "$WORK/fake" && /usr/bin/ditto -c -k --keepParent Orchard.app "$WORK/share/Orchard.app.zip" )
 fi
 SB_G=$((PORT + 110))
 SB_T=$((PORT + 111))
@@ -10219,12 +10219,12 @@ sb_case() {
   [ -n "$2" ] && printf '%s\n' "$2" > "$WORK/sb-t/cluster.key"
   SB_HOME="$WORK/sb-home-$3"; mkdir -p "$SB_HOME"
   "$BIN" --port "$SB_G" --host 127.0.0.1 --no-peers --allow-control \
-    --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+    --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
     --registry "$WORK/sb-g/models.ini" --log "$WORK/sb-g-$3.log" \
-    --self "$WORK/child.sh" --app-bundle "$WORK/share/Jucee.app.zip" > "$WORK/sb-g.out" 2>&1 &
+    --self "$WORK/child.sh" --app-bundle "$WORK/share/Orchard.app.zip" > "$WORK/sb-g.out" 2>&1 &
   SB_GP=$!
   HOME="$SB_HOME" "$BIN" --port "$SB_T" --host 127.0.0.1 --no-peers --allow-control \
-    --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+    --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
     --registry "$WORK/sb-t/models.ini" --log "$WORK/sb-t-$3.log" \
     --self "$WORK/child.sh" --install-root "$WORK/sb-install" > "$WORK/sb-t.out" 2>&1 &
   SB_TP=$!
@@ -10242,7 +10242,7 @@ sb_case() {
 }
 sb_stop() { stop_pid "$SB_GP"; stop_pid "$SB_TP"; }
 sb_case "" "" unkeyed
-python3 - "$WORK/sb-home-unkeyed/.jucee/updates/Jucee.app.json" "$WORK/sb-home-unkeyed/.jucee/updates/Jucee.app.zip" <<'PYEOF'
+python3 - "$WORK/sb-home-unkeyed/.orchard/updates/Orchard.app.json" "$WORK/sb-home-unkeyed/.orchard/updates/Orchard.app.zip" <<'PYEOF'
 import hashlib, json, sys
 manifest, zip_path = sys.argv[1], sys.argv[2]
 try:
@@ -10253,18 +10253,18 @@ digest = hashlib.sha256(open(zip_path, "rb").read()).hexdigest()
 sys.exit(0 if m.get("sha256") == digest and m.get("zip") == zip_path else 1)
 PYEOF
 [ $? = 0 ] && ok "an unclustered machine stages a peer app update with matching manifest hash" \
-  || bad "an unclustered machine stages a peer app update with matching manifest hash" "$(head -3 "$WORK/sb-home-unkeyed/.jucee/updates/Jucee.app.json" 2>/dev/null) $(grep 'app update' "$WORK/sb-t-unkeyed.log" | tail -2)"
-[ -f "$WORK/sb-install/Jucee.app/Contents/Info.plist" ] \
+  || bad "an unclustered machine stages a peer app update with matching manifest hash" "$(head -3 "$WORK/sb-home-unkeyed/.orchard/updates/Orchard.app.json" 2>/dev/null) $(grep 'app update' "$WORK/sb-t-unkeyed.log" | tail -2)"
+[ -f "$WORK/sb-install/Orchard.app/Contents/Info.plist" ] \
   && bad "and it did not touch the installed app" "$(ls -R "$WORK/sb-install" | head -5)" \
   || ok "and it did not touch the installed app"
 sb_stop
 sb_case "$sb_key" "$sb_key" same
-sb_sig=$(curl -s --noproxy '*' -D - -o "$WORK/sb-bundle.zip" "http://127.0.0.1:$SB_G/app/bundle" | tr -d '\r' | sed -n 's/^X-Jucee-Build-Signature: //p')
-sb_want=$(python3 -c 'import hashlib,hmac,sys; s=hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest(); print("v1 "+s+" "+hmac.new(bytes.fromhex(sys.argv[2]), b"jucee build v1\n"+s.encode(), hashlib.sha256).hexdigest())' "$WORK/share/Jucee.app.zip" "$sb_key")
+sb_sig=$(curl -s --noproxy '*' -D - -o "$WORK/sb-bundle.zip" "http://127.0.0.1:$SB_G/app/bundle" | tr -d '\r' | sed -n 's/^X-Orchard-Build-Signature: //p')
+sb_want=$(python3 -c 'import hashlib,hmac,sys; s=hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest(); print("v1 "+s+" "+hmac.new(bytes.fromhex(sys.argv[2]), b"orchard build v1\n"+s.encode(), hashlib.sha256).hexdigest())' "$WORK/share/Orchard.app.zip" "$sb_key")
 [ "$sb_sig" = "$sb_want" ] \
   && ok "a giver in a cluster signs the archive it hands over: its SHA-256 and the HMAC of it under the key" \
   || bad "a giver in a cluster signs the archive it hands over: its SHA-256 and the HMAC of it under the key" "got '$sb_sig' want '$sb_want'"
-python3 - "$WORK/sb-home-same/.jucee/updates/Jucee.app.json" "$WORK/sb-home-same/.jucee/updates/Jucee.app.zip" <<'PYEOF'
+python3 - "$WORK/sb-home-same/.orchard/updates/Orchard.app.json" "$WORK/sb-home-same/.orchard/updates/Orchard.app.zip" <<'PYEOF'
 import hashlib, json, sys
 manifest, zip_path = sys.argv[1], sys.argv[2]
 try:
@@ -10276,16 +10276,16 @@ sys.exit(0 if m.get("sha256") == digest and m.get("zip") == zip_path else 1)
 PYEOF
 [ $? = 0 ] && grep -q 'app update: staged' "$WORK/sb-t-same.log" \
   && ok "and a taker in the same cluster stages it with matching manifest hash" \
-  || bad "and a taker in the same cluster stages it with matching manifest hash" "$(head -3 "$WORK/sb-home-same/.jucee/updates/Jucee.app.json" 2>/dev/null) $(grep 'app update' "$WORK/sb-t-same.log" | tail -2)"
+  || bad "and a taker in the same cluster stages it with matching manifest hash" "$(head -3 "$WORK/sb-home-same/.orchard/updates/Orchard.app.json" 2>/dev/null) $(grep 'app update' "$WORK/sb-t-same.log" | tail -2)"
 sb_stop
 sb_case "" "$sb_key" none
-[ ! -f "$WORK/sb-home-none/.jucee/updates/Jucee.app.json" ] && [ ! -f "$WORK/sb-home-none/.jucee/updates/Jucee.app.zip" ] \
+[ ! -f "$WORK/sb-home-none/.orchard/updates/Orchard.app.json" ] && [ ! -f "$WORK/sb-home-none/.orchard/updates/Orchard.app.zip" ] \
   && grep -q "came without this cluster's signature" "$WORK/sb-t-none.log" \
   && ok "a taker in a cluster refuses a build from a machine in none, and stages nothing" \
   || bad "a taker in a cluster refuses a build from a machine in none, and stages nothing" "$(grep 'app update' "$WORK/sb-t-none.log" | tail -2)"
 sb_stop
 sb_case "$sb_other" "$sb_key" other
-[ ! -f "$WORK/sb-home-other/.jucee/updates/Jucee.app.json" ] \
+[ ! -f "$WORK/sb-home-other/.orchard/updates/Orchard.app.json" ] \
   && grep -q "not signed with this cluster's key" "$WORK/sb-t-other.log" \
   && ok "and one signed under another cluster's key" \
   || bad "and one signed under another cluster's key" "$(grep 'app update' "$WORK/sb-t-other.log" | tail -2)"
@@ -10337,7 +10337,7 @@ mkdir -p "$IDLE_HOME" "$WORK/idle-reg"
 : > "$WORK/idle-reg/models.ini"
 IDLE_PORT=$((PORT + 73))
 HOME="$IDLE_HOME" "$BIN" --port "$IDLE_PORT" --host 127.0.0.1 --no-advertise \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/idle-reg/models.ini" --log "$WORK/idle.log" \
   --nodes-file "$WORK/idle-nodes.json" --install-root "$WORK/install" \
   > "$WORK/idle.out" 2>&1 &
@@ -10371,10 +10371,10 @@ HOLD_PB=$((PORT + 131))
 HOLD_A=$((PORT + 132))
 HOLD_B=$((PORT + 133))
 HOLD_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
-mkdir -p "$WORK/hold-app/Jucee.app/Contents" "$WORK/hold-home-a" "$WORK/hold-home-b" \
+mkdir -p "$WORK/hold-app/Orchard.app/Contents" "$WORK/hold-home-a" "$WORK/hold-home-b" \
   "$WORK/hold-install-a" "$WORK/hold-install-b" "$WORK/hold-reg-a" "$WORK/hold-reg-b"
-printf 'a plist\n' > "$WORK/hold-app/Jucee.app/Contents/Info.plist"
-( cd "$WORK/hold-app" && /usr/bin/ditto -c -k --keepParent Jucee.app "$WORK/hold-app.zip" )
+printf 'a plist\n' > "$WORK/hold-app/Orchard.app/Contents/Info.plist"
+( cd "$WORK/hold-app" && /usr/bin/ditto -c -k --keepParent Orchard.app "$WORK/hold-app.zip" )
 cat > "$WORK/hold_peer.py" <<'PYEOF'
 import hashlib, hmac, http.server, json, sys
 port, node, bundle, calls = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
@@ -10399,10 +10399,10 @@ class H(http.server.BaseHTTPRequestHandler):
                 "build": {"git": "ds4-supervisor-" + node, "epoch": 2000000000},
             }).encode()
             extra = {}
-            sig = self.headers.get("X-Jucee-Signature", "").split()
+            sig = self.headers.get("X-Orchard-Signature", "").split()
             if key and len(sig) == 4:
-                msg = f"jucee proof v1\n{sig[2]}\n{hashlib.sha256(body).hexdigest()}"
-                extra["X-Jucee-Proof"] = "v1 " + hmac.new(key, msg.encode(), hashlib.sha256).hexdigest()
+                msg = f"orchard proof v1\n{sig[2]}\n{hashlib.sha256(body).hexdigest()}"
+                extra["X-Orchard-Proof"] = "v1 " + hmac.new(key, msg.encode(), hashlib.sha256).hexdigest()
             self.answer(body, "application/json", extra)
             return
         with open(calls, "a") as f:
@@ -10413,8 +10413,8 @@ class H(http.server.BaseHTTPRequestHandler):
             extra = {}
             if key:
                 sha = hashlib.sha256(data).hexdigest()
-                mac = hmac.new(key, ("jucee build v1\n" + sha).encode(), hashlib.sha256).hexdigest()
-                extra["X-Jucee-Build-Signature"] = f"v1 {sha} {mac}"
+                mac = hmac.new(key, ("orchard build v1\n" + sha).encode(), hashlib.sha256).hexdigest()
+                extra["X-Orchard-Build-Signature"] = f"v1 {sha} {mac}"
             self.answer(data, "application/zip", extra)
         else:
             self.send_error(404)
@@ -10436,7 +10436,7 @@ python3 "$WORK/hold_peer.py" "$HOLD_PB" hold-peer-b0000000 "$WORK/hold-app.zip" 
 HOLD_PB_PID=$!
 hold_start() {
   HOME="$WORK/hold-home-$1" "$BIN" --port "$2" --host 127.0.0.1 --no-advertise --service "_ds4hold$PORT._tcp" \
-    --allow-control --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+    --allow-control --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
     --registry "$WORK/hold-reg-$1/models.ini" --log "$WORK/hold-$1.log" \
     --nodes-file "$WORK/hold-$1-nodes.json" --install-root "$WORK/hold-install-$1" \
     >> "$WORK/hold-$1.out" 2>&1 &
@@ -10485,7 +10485,7 @@ stop_pid "$SUP_HOLD_A"
 hold_start a "$HOLD_A"; SUP_HOLD_A=$!
 hold_up "$HOLD_A"
 a_up_at=$(date +%s)
-[ "$(hold_until "$HOLD_A")" = "$until_a" ] && [ -f "$WORK/hold-home-a/.jucee/update-hold" ] \
+[ "$(hold_until "$HOLD_A")" = "$until_a" ] && [ -f "$WORK/hold-home-a/.orchard/update-hold" ] \
   && ok "the hold outlives a restart of the supervisor" \
   || bad "the hold outlives a restart of the supervisor" "held until '$(hold_until "$HOLD_A")', not $until_a"
 hold_pull=$(curl -s --noproxy '*' -o "$WORK/hold-answer" -w '%{http_code}' -X POST \
@@ -10505,7 +10505,7 @@ else
       "$(grep -h 'app update' "$WORK/hold-a.log" "$WORK/hold-b.log" | tail -4) | asked: $(cat "$WORK/hold-a-calls" "$WORK/hold-b-calls" | sort -u | tr '\n' ' ')"
 fi
 hold_clear=$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -X DELETE "http://127.0.0.1:$HOLD_A/update/hold")
-[ "$hold_clear" = 200 ] && [ -z "$(hold_until "$HOLD_A")" ] && [ ! -f "$WORK/hold-home-a/.jucee/update-hold" ] \
+[ "$hold_clear" = 200 ] && [ -z "$(hold_until "$HOLD_A")" ] && [ ! -f "$WORK/hold-home-a/.orchard/update-hold" ] \
   && ok "DELETE clears the hold, and /supervisor stops reporting it" \
   || bad "DELETE clears the hold, and /supervisor stops reporting it" \
          "DELETE answered $hold_clear; held until '$(hold_until "$HOLD_A")'"
@@ -10517,11 +10517,11 @@ while [ "$(date +%s)" -lt $((a_up_at + 90)) ]; do
   sleep 1
 done
 [ -n "$a_staged" ] && grep -q '/app/bundle' "$WORK/hold-a-calls" \
-  && [ -f "$WORK/hold-home-a/.jucee/updates/Jucee.app.json" ] \
+  && [ -f "$WORK/hold-home-a/.orchard/updates/Orchard.app.json" ] \
   && ok "it takes the newer build once its hold is cleared" \
   || bad "it takes the newer build once its hold is cleared" "$(grep 'app update' "$WORK/hold-a.log" | tail -3)"
 [ -n "$b_staged" ] && grep -q '/app/bundle' "$WORK/hold-b-calls" \
-  && [ -f "$WORK/hold-home-b/.jucee/updates/Jucee.app.json" ] \
+  && [ -f "$WORK/hold-home-b/.orchard/updates/Orchard.app.json" ] \
   && ok "and once its hold's time has passed" \
   || bad "and once its hold's time has passed" "$(grep 'app update' "$WORK/hold-b.log" | tail -3)"
 hold_staged_put=$(hold_put "$HOLD_A" '{"seconds":60}')
@@ -10540,11 +10540,11 @@ echo "== a tensor-parallel worker runs the engine's ds4 =="
 TP_PORT=$((PORT + 74))
 TPENG="$WORK/tpeng"
 mkdir -p "$TPENG" "$WORK/tpeng-naked"
-cat > "$WORK/tpeng-naked/jucee-engine" <<EOF
+cat > "$WORK/tpeng-naked/orchard-engine" <<EOF
 #!/bin/sh
 sleep 300
 EOF
-cat > "$TPENG/jucee-engine" <<EOF
+cat > "$TPENG/orchard-engine" <<EOF
 #!/bin/sh
 sleep 300
 EOF
@@ -10555,7 +10555,7 @@ echo "ds4-tp: worker connected, transport=tcp gate-timeout=0ms" >&2
 python3 "$HERE/status_say.py" '{"v":1,"t":"state","kind":"worker","state":"serving"}' >&2
 sleep 300
 EOF
-chmod +x "$TPENG/jucee-engine" "$TPENG/ds4" "$WORK/tpeng-naked/jucee-engine"
+chmod +x "$TPENG/orchard-engine" "$TPENG/ds4" "$WORK/tpeng-naked/orchard-engine"
 printf '[tpfake]\nmodel = %s/models/DeepSeek-V4-Flash.gguf\nctx = 8192\nbatched_session = 4\n' "$WORK" \
   > "$WORK/tp-models.ini"
 printf 'kv_mem_cache = 6GB\n' > "$WORK/engine.ini"
@@ -10564,9 +10564,9 @@ TPHOME="$WORK/tp-home"
 mkdir -p "$TPHOME"
 TPBODY='{"modelId":"tpfake","role":"worker","coordinator":"127.0.0.1 9911","transport":"auto","tensorParallel":true}'
 HOME="$TPHOME" "$BIN" --port "$TP_PORT" --host 127.0.0.1 --no-advertise --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/tp-models.ini" --log "$WORK/tp-naked.log" \
-  --nodes-file "$WORK/tp-nodes.json" --self "$WORK/tpeng-naked/jucee-engine" \
+  --nodes-file "$WORK/tp-nodes.json" --self "$WORK/tpeng-naked/orchard-engine" \
   > "$WORK/tp-naked.out" 2>&1 &
 TP_SUP=$!
 for _ in $(seq 1 50); do
@@ -10582,9 +10582,9 @@ tp_refused=$(curl -s --noproxy '*' -o "$WORK/tp-refused.json" -w '%{http_code}' 
 kill $TP_SUP 2>/dev/null
 sleep 1
 HOME="$TPHOME" "$BIN" --port "$TP_PORT" --host 127.0.0.1 --no-advertise --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/tp-models.ini" --log "$WORK/tp.log" \
-  --nodes-file "$WORK/tp-nodes.json" --self "$WORK/tpeng/jucee-engine" \
+  --nodes-file "$WORK/tp-nodes.json" --self "$WORK/tpeng/orchard-engine" \
   > "$WORK/tp.out" 2>&1 &
 TP_SUP=$!
 for _ in $(seq 1 50); do
@@ -10640,10 +10640,10 @@ printf '{"nodeId":"abcd1111abcd1111","friendlyName":"Migrated"}\n' > "$MIG_HOME/
 printf 'hf-secret-token\n' > "$MIG_HOME/.ds4/hf_token"
 chmod 600 "$MIG_HOME/.ds4/hf_token"
 mkdir -p "$MIG_HOME/.ds4/updates"
-printf 'a build staged before the move\n' > "$MIG_HOME/.ds4/updates/Jucee.app.zip"
+printf 'a build staged before the move\n' > "$MIG_HOME/.ds4/updates/Orchard.app.zip"
 /bin/cp -R "$MIG_HOME/.ds4" "$MIG_HOME/.ds4-before"
 HOME="$MIG_HOME" "$BIN" --port "$HOME_PORT" --host 127.0.0.1 --no-peers --no-advertise \
-  --dashboard-dir "$HERE/../console" --models-dir "$MIG_HOME/Models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$MIG_HOME/Models" \
   > "$MIG_HOME/out" 2>&1 &
 SUP_HOME=$!
 for _ in $(seq 1 50); do
@@ -10652,22 +10652,22 @@ for _ in $(seq 1 50); do
 done
 migrated=yes
 for name in models.ini engine.ini nodes.json node.json hf_token; do
-  [ -f "$MIG_HOME/.jucee/$name" ] || migrated=no
+  [ -f "$MIG_HOME/.orchard/$name" ] || migrated=no
 done
-[ "$migrated" = yes ] && ok "the five files a run is built from are in ~/.jucee" \
-  || bad "the five files a run is built from are in ~/.jucee" \
-        "$(ls -l "$MIG_HOME/.jucee" 2>/dev/null)"
+[ "$migrated" = yes ] && ok "the five files a run is built from are in ~/.orchard" \
+  || bad "the five files a run is built from are in ~/.orchard" \
+        "$(ls -l "$MIG_HOME/.orchard" 2>/dev/null)"
 same=yes
 for name in models.ini engine.ini nodes.json node.json hf_token; do
-  cmp -s "$MIG_HOME/.ds4/$name" "$MIG_HOME/.jucee/$name" || same=no
+  cmp -s "$MIG_HOME/.ds4/$name" "$MIG_HOME/.orchard/$name" || same=no
 done
 [ "$same" = yes ] && ok "and they are the machine's own bytes, not empty files" \
   || bad "and they are the machine's own bytes, not empty files" \
-        "$(ls -l "$MIG_HOME/.jucee" 2>/dev/null)"
-[ "$(stat -f %Lp "$MIG_HOME/.jucee/hf_token" 2>/dev/null)" = 600 ] \
+        "$(ls -l "$MIG_HOME/.orchard" 2>/dev/null)"
+[ "$(stat -f %Lp "$MIG_HOME/.orchard/hf_token" 2>/dev/null)" = 600 ] \
   && ok "and the token file is still readable only by its owner" \
   || bad "and the token file is still readable only by its owner" \
-        "$(stat -f '%Sp' "$MIG_HOME/.jucee/hf_token" 2>/dev/null)"
+        "$(stat -f '%Sp' "$MIG_HOME/.orchard/hf_token" 2>/dev/null)"
 untouched=yes
 for name in models.ini engine.ini nodes.json node.json hf_token; do
   cmp -s "$MIG_HOME/.ds4-before/$name" "$MIG_HOME/.ds4/$name" || untouched=no
@@ -10675,9 +10675,9 @@ done
 [ "$untouched" = yes ] && ok "and nothing in ~/.ds4 was changed or taken away" \
   || bad "and nothing in ~/.ds4 was changed or taken away" "$(ls -l "$MIG_HOME/.ds4")"
 sup=$(curl -s --noproxy '*' "http://127.0.0.1:$HOME_PORT/supervisor")
-printf '%s' "$sup" | grep -q "\"registryPath\":\"$MIG_HOME/.jucee/models.ini\"" \
-  && ok "the machine says its registry is the one in ~/.jucee" \
-  || bad "the machine says its registry is the one in ~/.jucee" \
+printf '%s' "$sup" | grep -q "\"registryPath\":\"$MIG_HOME/.orchard/models.ini\"" \
+  && ok "the machine says its registry is the one in ~/.orchard" \
+  || bad "the machine says its registry is the one in ~/.orchard" \
         "$(printf '%s' "$sup" | head -c 200)"
 printf '%s' "$sup" | grep -q '"nodeId":"abcd1111abcd1111"' \
   && ok "and it answers as the machine it was" \
@@ -10690,10 +10690,10 @@ curl -s --noproxy '*' "http://127.0.0.1:$HOME_PORT/models" | grep -q '"id":"flas
   && ok "and the registry it read is the one it copied" \
   || bad "and the registry it read is the one it copied" \
         "$(curl -s --noproxy '*' "http://127.0.0.1:$HOME_PORT/models" | head -c 200)"
-[ -s "$MIG_HOME/.jucee/supervisor.log" ] \
+[ -s "$MIG_HOME/.orchard/supervisor.log" ] \
   && ok "and the log it writes goes in its own directory" \
   || bad "and the log it writes goes in its own directory" \
-        "$(ls -l "$MIG_HOME/.jucee" 2>/dev/null)"
+        "$(ls -l "$MIG_HOME/.orchard" 2>/dev/null)"
 curl -s --noproxy '*' "http://127.0.0.1:$HOME_PORT/app/bundle" \
   | grep -q 'a build staged before the move' \
   && ok "a build staged under the old directory is still handed on" \
@@ -10704,9 +10704,9 @@ kill $SUP_HOME 2>/dev/null
 sleep 1
 SUP_HOME=
 printf '[only-new]\nmodel = %s/models/DeepSeek-V4-Flash.gguf\nctx = 4096\n' "$WORK" \
-  > "$MIG_HOME/.jucee/models.ini"
+  > "$MIG_HOME/.orchard/models.ini"
 HOME="$MIG_HOME" "$BIN" --port "$HOME_PORT" --host 127.0.0.1 --no-peers --no-advertise \
-  --dashboard-dir "$HERE/../console" --models-dir "$MIG_HOME/Models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$MIG_HOME/Models" \
   > "$MIG_HOME/out2" 2>&1 &
 SUP_HOME=$!
 for _ in $(seq 1 50); do
@@ -10728,7 +10728,7 @@ NEW_HOME="$WORK/new-home"
 mkdir -p "$NEW_HOME"
 start_new_home() {
   HOME="$NEW_HOME" "$BIN" --port "$HOME_PORT" --host 127.0.0.1 --no-peers --no-advertise \
-    --dashboard-dir "$HERE/../console" --models-dir "$NEW_HOME/Models" \
+    --dashboard-dir "$HERE/../app/console" --models-dir "$NEW_HOME/Models" \
     > "$NEW_HOME/out" 2>&1 &
   SUP_HOME=$!
   for _ in $(seq 1 50); do
@@ -10740,12 +10740,12 @@ start_new_home
 first_sup=$(curl -s --noproxy '*' "http://127.0.0.1:$HOME_PORT/supervisor")
 first_id=$(printf '%s' "$first_sup" | python3 -c 'import json,sys; print(json.load(sys.stdin)["nodeId"])' 2>/dev/null)
 printf '%s' "$first_sup" | grep -q '"identityPersisted":true' \
-  && grep -q "\"nodeId\":\"$first_id\"" "$NEW_HOME/.jucee/node.json" 2>/dev/null \
+  && grep -q "\"nodeId\":\"$first_id\"" "$NEW_HOME/.orchard/node.json" 2>/dev/null \
   && ok "a machine with no identity file writes the id it made" \
   || bad "a machine with no identity file writes the id it made" \
-        "$(cat "$NEW_HOME/.jucee/node.json" 2>/dev/null; printf '%s' "$first_sup" | head -c 200)"
-grep -q 'friendlyName\|osVersion' "$NEW_HOME/.jucee/node.json" 2>/dev/null \
-  && bad "and the file holds the id and nothing that goes stale" "$(cat "$NEW_HOME/.jucee/node.json")" \
+        "$(cat "$NEW_HOME/.orchard/node.json" 2>/dev/null; printf '%s' "$first_sup" | head -c 200)"
+grep -q 'friendlyName\|osVersion' "$NEW_HOME/.orchard/node.json" 2>/dev/null \
+  && bad "and the file holds the id and nothing that goes stale" "$(cat "$NEW_HOME/.orchard/node.json")" \
   || ok "and the file holds the id and nothing that goes stale"
 kill $SUP_HOME 2>/dev/null
 sleep 1
@@ -10784,7 +10784,7 @@ exec python3 "$HERE/legacy_server.py" "\$@"
 EOF
 chmod +x "$WORK/set-engine.sh"
 "$BIN" --port "$SET_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$SET_MODELS" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$SET_MODELS" \
   --registry "$WORK/set-models.ini" --log "$WORK/set.log" \
   --self "$WORK/set-engine.sh" > "$WORK/set.out" 2>&1 &
 SUP=$!
@@ -11564,12 +11564,12 @@ EOF
 chmod +x "$WORK/pkg-leader-engine.sh" "$WORK/pkg-worker-bin/stage"
 ln -s stage "$WORK/pkg-worker-bin/ds4"
 "$BIN" --port "$PK_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$PK_LEADER_MODELS" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$PK_LEADER_MODELS" \
   --registry "$WORK/pkg.ini" --log "$WORK/pkg-leader.log" \
   --self "$WORK/pkg-leader-engine.sh" > "$WORK/pkg-leader.out" 2>&1 &
 SUP=$!
-mkdir -p "$WORK/pkg-worker-home/.jucee"
-printf '{"nodeId":"bbbb0000bbbb0000","friendlyName":"Package worker"}\n' > "$WORK/pkg-worker-home/.jucee/node.json"
+mkdir -p "$WORK/pkg-worker-home/.orchard"
+printf '{"nodeId":"bbbb0000bbbb0000","friendlyName":"Package worker"}\n' > "$WORK/pkg-worker-home/.orchard/node.json"
 cat > "$WORK/pkg-nodes.json" <<EOF
 [{"nodeId":"seed","name":"Package source","host":"127.0.0.1","port":$PK_PORT,"model":"","seenAt":0},
  {"nodeId":"cccc0000cccc0000","name":"Package replay peer","host":"127.0.0.1","port":$PK_REPLAY,"model":"","seenAt":0}]
@@ -11577,7 +11577,7 @@ EOF
 DS4_LOCK_FILE="$WORK/pkg-worker.lock" HOME="$WORK/pkg-worker-home" "$BIN" \
   --port "$PK_WORKER" --host 127.0.0.1 --no-advertise --allow-control \
   --service "_pkg$PORT._tcp" --nodes-file "$WORK/pkg-nodes.json" \
-  --dashboard-dir "$HERE/../console" --models-dir "$PK_WORKER_MODELS" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$PK_WORKER_MODELS" \
   --registry "$WORK/pkg-worker.ini" --log "$WORK/pkg-worker.log" \
   --self "$WORK/pkg-worker-bin/stage" > "$WORK/pkg-worker.out" 2>&1 &
 SUP5=$!
@@ -12532,14 +12532,14 @@ data = attachment.read_bytes()
 
 class Source(BaseHTTPRequestHandler):
     def response_proof(self, data):
-        signature = self.headers.get("X-Jucee-Signature", "").split()
+        signature = self.headers.get("X-Orchard-Signature", "").split()
         if len(signature) != 4:
             return ""
         try:
             key = bytes.fromhex((root / "cluster.key").read_text())
         except FileNotFoundError:
             return ""
-        message = f"jucee proof v1\n{signature[2]}\n{hashlib.sha256(data).hexdigest()}"
+        message = f"orchard proof v1\n{signature[2]}\n{hashlib.sha256(data).hexdigest()}"
         return "v1 " + hmac.new(key, message.encode(), hashlib.sha256).hexdigest()
 
     def send_data(self, data, status=200, proof=None):
@@ -12548,7 +12548,7 @@ class Source(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Length", str(len(data)))
         if proof:
-            self.send_header("X-Jucee-Proof", proof)
+            self.send_header("X-Orchard-Proof", proof)
         self.end_headers()
         self.wfile.write(data)
 
@@ -12572,11 +12572,11 @@ class Source(BaseHTTPRequestHandler):
             if hold.status != 200:
                 self.send_error(502)
                 return
-            headers["X-Jucee-Signature"] = self.headers.get("X-Jucee-Signature", "")
+            headers["X-Orchard-Signature"] = self.headers.get("X-Orchard-Signature", "")
             connection.request("POST", "/instance", body, headers)
             response = connection.getresponse()
             payload = response.read()
-            proof = response.getheader("X-Jucee-Proof", "")
+            proof = response.getheader("X-Orchard-Proof", "")
             if response.status == 409 and proof and hmac.compare_digest(proof, self.response_proof(payload)):
                 (root / "pkg-fake-refused").write_bytes(payload)
             self.send_data(payload, response.status, proof)
@@ -12997,12 +12997,12 @@ python3 "$HERE/slow_file_server.py" --port "$SLOW_PORT" --dir "$SLOW_MODELS" --h
   > "$WORK/slow.out" 2>&1 &
 SLOWPID=$!
 "$BIN" --port "$SLOW_WORKER" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$SLOW_RECV" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$SLOW_RECV" \
   --registry "$WORK/slow.ini" --log "$WORK/slow-recv.log" \
   --self "$WORK/pkg-worker-engine.sh" > "$WORK/slow-recv.out" 2>&1 &
 SUP6=$!
 "$BIN" --port "$SENT_PORT" --host 0.0.0.0 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/slow-recv2" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/slow-recv2" \
   --registry "$WORK/slow2.ini" --log "$WORK/slow-recv2.log" \
   --self "$WORK/pkg-worker-engine.sh" > "$WORK/slow-recv2.out" 2>&1 &
 SUP7=$!
@@ -13154,7 +13154,7 @@ ctx = 512
 INI
   fi
   "$BIN" --port "$SLOW_WORKER" --host 127.0.0.1 --no-peers --allow-control \
-    --dashboard-dir "$HERE/../console" --models-dir "$SLOW_RECV" \
+    --dashboard-dir "$HERE/../app/console" --models-dir "$SLOW_RECV" \
     --registry "$WORK/slow.ini" --log "$WORK/slow-recv.log" \
     --self "$WORK/pkg-worker-engine.sh" > "$WORK/slow-recv.out" 2>&1 &
   STARTED_SLOW_WORKER=$!
@@ -13399,7 +13399,7 @@ ctx = 8192
 EOF
 start_idle() {
   "$BIN" --port "$IDLE_PORT" --host 127.0.0.1 --no-peers --allow-control \
-    --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+    --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
     --registry "$WORK/idle.ini" --log "$WORK/idle-$1.log" --stream-idle "$1" \
     --self "$WORK/idle-engine.sh" > "$WORK/idle-$1.out" 2>&1 &
   IDLE_PID=$!
@@ -13466,7 +13466,7 @@ exec python3 "$HERE/fake_model_server.py" --fake-tokens "one|two|three" --fake-d
 EOF
 chmod +x "$WORK/idle-chatty.sh"
 "$BIN" --port "$IDLE_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/idle.ini" --log "$WORK/idle-chatty.log" --stream-idle 1 \
   --self "$WORK/idle-chatty.sh" > "$WORK/idle-chatty.out" 2>&1 &
 IDLE_PID=$!
@@ -13520,7 +13520,7 @@ exec python3 "$WORK/idle-resp-split.py" "\$@"
 EOF
 chmod +x "$WORK/idle-resp-split.sh"
 "$BIN" --port "$IDLE_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/idle.ini" --log "$WORK/idle-split.log" \
   --self "$WORK/idle-resp-split.sh" > "$WORK/idle-split.out" 2>&1 &
 IDLE_PID=$!
@@ -13545,24 +13545,24 @@ echo
 echo "== an app's supervisor leaves an existing OMP alone =="
 EXT_PORT=$((PORT + 19))
 EXT_APP="$WORK/Fake.app/Contents/Resources"
-mkdir -p "$EXT_APP/clients" "$WORK/ext-home/.omp/agent/extensions" "$WORK/ext-home/.pi/agent" "$WORK/ext-home/.jucee"
-cp -R "$HERE/../console" "$EXT_APP/console"
-printf '// the build this app carries\n' > "$EXT_APP/clients/jucee-models.ts"
-printf '// a build before\n' > "$WORK/ext-home/.omp/agent/extensions/jucee-models.ts"
+mkdir -p "$EXT_APP/clients" "$WORK/ext-home/.omp/agent/extensions" "$WORK/ext-home/.pi/agent" "$WORK/ext-home/.orchard"
+cp -R "$HERE/../app/console" "$EXT_APP/console"
+printf '// the build this app carries\n' > "$EXT_APP/clients/orchard-models.ts"
+printf '// a build before\n' > "$WORK/ext-home/.omp/agent/extensions/orchard-models.ts"
 HOME="$WORK/ext-home" "$BIN" --port "$EXT_PORT" --host 127.0.0.1 --no-peers --no-advertise \
   --service "_ds4ext$PORT._tcp" --dashboard-dir "$EXT_APP/console" --models-dir "$WORK/models" \
-  --registry "$WORK/ext-home/.jucee/models.ini" --log "$WORK/ext.log" > "$WORK/ext.out" 2>&1 &
+  --registry "$WORK/ext-home/.orchard/models.ini" --log "$WORK/ext.log" > "$WORK/ext.out" 2>&1 &
 SUP_EXT=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$EXT_PORT/health" && break
   sleep 0.1
 done
-grep -q 'a build before' "$WORK/ext-home/.omp/agent/extensions/jucee-models.ts" \
+grep -q 'a build before' "$WORK/ext-home/.omp/agent/extensions/orchard-models.ts" \
   && ok "an existing OMP installation is left alone when the app starts" \
-  || bad "an existing OMP installation is left alone when the app starts" "$(cat "$WORK/ext-home/.omp/agent/extensions/jucee-models.ts")"
-[ ! -e "$WORK/ext-home/.pi/agent/extensions/jucee-models.ts" ] \
-  && ok "and an agent nobody set up for Jucee is left alone" \
-  || bad "and an agent nobody set up for Jucee is left alone" "$(ls "$WORK/ext-home/.pi/agent/extensions")"
+  || bad "an existing OMP installation is left alone when the app starts" "$(cat "$WORK/ext-home/.omp/agent/extensions/orchard-models.ts")"
+[ ! -e "$WORK/ext-home/.pi/agent/extensions/orchard-models.ts" ] \
+  && ok "and an agent nobody set up for Orchard is left alone" \
+  || bad "and an agent nobody set up for Orchard is left alone" "$(ls "$WORK/ext-home/.pi/agent/extensions")"
 stop_pid "$SUP_EXT"; SUP_EXT=
 
 echo
@@ -13572,10 +13572,10 @@ MOVED_WORKER=$((PORT + 15))
 MOVED_PEER=$((PORT + 16))
 mkdir -p "$WORK/moved-peer" "$WORK/moved-models"
 printf '[flash]\nmodel = %s/DeepSeek-V4-Flash.gguf\nctx = 8192\n' "$WORK/models" > "$WORK/moved.ini"
-mkdir -p "$WORK/moved-peer-home/.jucee" "$WORK/moved-worker-home/.jucee"
+mkdir -p "$WORK/moved-peer-home/.orchard" "$WORK/moved-worker-home/.orchard"
 HOME="$WORK/moved-peer-home" "$BIN" --port "$MOVED_PEER" --host 127.0.0.1 \
   --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/moved-peer" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/moved-peer" \
   --registry "$WORK/moved.ini" --log "$WORK/moved-peer.log" \
   --self "$WORK/pkg-worker-engine.sh" > "$WORK/moved-peer.out" 2>&1 &
 SUPM=$!
@@ -13594,7 +13594,7 @@ HOME="$WORK/moved-worker-home" "$BIN" \
   --port "$MOVED_WORKER" --host 127.0.0.1 \
   --allow-control --no-advertise --nodes-file "$WORK/moved-nodes.json" \
   --service "_ds4moved$MOVED_WORKER._tcp" \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/moved-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/moved-models" \
   --registry "$WORK/moved.ini" --log "$WORK/moved.log" \
   --self "$WORK/pkg-worker-engine.sh" > "$WORK/moved.out" 2>&1 &
 SUPMW=$!
@@ -13643,7 +13643,7 @@ cat > "$WORK/same-port-nodes.json" <<EOF
 EOF
 "$BIN" --port $((MOVED_WORKER + 20)) --host 127.0.0.1 --allow-control \
   --no-advertise --nodes-file "$WORK/same-port-nodes.json" \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/moved-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/moved-models" \
   --registry "$WORK/moved.ini" --log "$WORK/same-port.log" \
   --self "$WORK/pkg-worker-engine.sh" > "$WORK/same-port.out" 2>&1 &
 SUPSP=$!
@@ -13663,21 +13663,21 @@ FIND_SVC="_ds4find$PORT._tcp"
 FIND_A=$((PORT + 30))
 FIND_B=$((PORT + 31))
 FIND_C=$((PORT + 32))
-mkdir -p "$WORK/find-a/.jucee" "$WORK/find-b/.jucee" "$WORK/find-c/.jucee"
-printf '{"nodeId":"aaaa0000aaaa0000","friendlyName":"Find A"}\n' > "$WORK/find-a/.jucee/node.json"
-printf '{"nodeId":"bbbb0000bbbb0000","friendlyName":"Find B"}\n' > "$WORK/find-b/.jucee/node.json"
-printf '{"nodeId":"cccc0000cccc0000","friendlyName":"Find C"}\n' > "$WORK/find-c/.jucee/node.json"
+mkdir -p "$WORK/find-a/.orchard" "$WORK/find-b/.orchard" "$WORK/find-c/.orchard"
+printf '{"nodeId":"aaaa0000aaaa0000","friendlyName":"Find A"}\n' > "$WORK/find-a/.orchard/node.json"
+printf '{"nodeId":"bbbb0000bbbb0000","friendlyName":"Find B"}\n' > "$WORK/find-b/.orchard/node.json"
+printf '{"nodeId":"cccc0000cccc0000","friendlyName":"Find C"}\n' > "$WORK/find-c/.orchard/node.json"
 
 HOME="$WORK/find-a" "$BIN" --port "$FIND_A" --host 0.0.0.0 --advertise \
-  --service "$FIND_SVC" --nodes-file "$WORK/find-a/.jucee/nodes.json" \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/find-a/models" \
-  --registry "$WORK/find-a/.jucee/models.ini" --log "$WORK/find-a/sup.log" \
+  --service "$FIND_SVC" --nodes-file "$WORK/find-a/.orchard/nodes.json" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/find-a/models" \
+  --registry "$WORK/find-a/.orchard/models.ini" --log "$WORK/find-a/sup.log" \
   > "$WORK/find-a/out" 2>&1 &
 FIND_A_PID=$!
 HOME="$WORK/find-b" "$BIN" --port "$FIND_B" --host 0.0.0.0 --advertise \
-  --service "$FIND_SVC" --nodes-file "$WORK/find-b/.jucee/nodes.json" \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/find-b/models" \
-  --registry "$WORK/find-b/.jucee/models.ini" --log "$WORK/find-b/sup.log" \
+  --service "$FIND_SVC" --nodes-file "$WORK/find-b/.orchard/nodes.json" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/find-b/models" \
+  --registry "$WORK/find-b/.orchard/models.ini" --log "$WORK/find-b/sup.log" \
   > "$WORK/find-b/out" 2>&1 &
 FIND_B_PID=$!
 for _ in $(seq 1 60); do
@@ -13709,7 +13709,7 @@ done
                    || bad "and it answers when it is asked" "$(curl -s --noproxy '*' "http://127.0.0.1:$FIND_A/peers")"
 find_proof=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
 curl -s --noproxy '*' -o /dev/null -X POST -H 'Content-Type: application/json' \
-  -H "X-Jucee-App: $(head -c 64 "$WORK/find-b/.jucee/app.token" 2>/dev/null)" \
+  -H "X-Orchard-App: $(head -c 64 "$WORK/find-b/.orchard/app.token" 2>/dev/null)" \
   -d '{"status":"available","proof":"'"$find_proof"'"}' "http://127.0.0.1:$FIND_B/cluster/account"
 relayed=""
 for _ in $(seq 1 60); do
@@ -13731,9 +13731,9 @@ children=$(pgrep -P "$FIND_A_PID" 2>/dev/null | wc -l | tr -d ' ')
 kill "$FIND_A_PID" "$FIND_B_PID" 2>/dev/null; FIND_A_PID=; FIND_B_PID=; sleep 2
 
 HOME="$WORK/find-c" "$BIN" --port "$FIND_C" --host 0.0.0.0 --advertise \
-  --service "$FIND_SVC" --nodes-file "$WORK/find-c/.jucee/nodes.json" \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/find-c/models" \
-  --registry "$WORK/find-c/.jucee/models.ini" --log "$WORK/find-c/sup.log" \
+  --service "$FIND_SVC" --nodes-file "$WORK/find-c/.orchard/nodes.json" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/find-c/models" \
+  --registry "$WORK/find-c/.orchard/models.ini" --log "$WORK/find-c/sup.log" \
   > "$WORK/find-c/out" 2>&1 &
 FIND_C_PID=$!
 sleep 6
@@ -13744,11 +13744,11 @@ printf '%s' "$after" | grep -q '"name":"Find A"\|"name":"Find B"' \
 kill "$FIND_C_PID" 2>/dev/null; FIND_C_PID=; sleep 0.5
 
 FIND_L=$((PORT + 33))
-mkdir -p "$WORK/find-l/.jucee"
+mkdir -p "$WORK/find-l/.orchard"
 HOME="$WORK/find-l" "$BIN" --port "$FIND_L" --host 127.0.0.1 \
-  --service "$FIND_SVC" --nodes-file "$WORK/find-l/.jucee/nodes.json" \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/find-l/models" \
-  --registry "$WORK/find-l/.jucee/models.ini" --log "$WORK/find-l/sup.log" \
+  --service "$FIND_SVC" --nodes-file "$WORK/find-l/.orchard/nodes.json" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/find-l/models" \
+  --registry "$WORK/find-l/.orchard/models.ini" --log "$WORK/find-l/sup.log" \
   > "$WORK/find-l/out" 2>&1 &
 FIND_L_PID=$!
 for _ in $(seq 1 40); do
@@ -13794,7 +13794,7 @@ mkdir -p "$WORK/trunc-models"
 TRUNC_INI="$WORK/trunc.ini"
 : > "$TRUNC_INI"
 "$BIN" --port "$TRUNC_WORKER" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/trunc-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/trunc-models" \
   --registry "$TRUNC_INI" --log "$WORK/trunc.log" \
   --self "$WORK/pkg-worker-engine.sh" > "$WORK/trunc.out" 2>&1 &
 SUP8=$!
@@ -13832,7 +13832,7 @@ while [ \$# -gt 0 ]; do
 done
 python3 "$HERE/legacy_server.py" --port "\$port" > /dev/null 2>&1 &
 server=\$!
-echo "jucee-engine: chat ctx=0..12:12 prompt start" >&2
+echo "orchard-engine: chat ctx=0..12:12 prompt start" >&2
 python3 "$HERE/status_say.py" '{"t":"request","phase":"open","record":{"id":"dies-later-1","kind":"chat"}}' >&2
 sleep 2
 kill \$server 2>/dev/null
@@ -13843,7 +13843,7 @@ mkdir -p "$WORK/die-models"
 DIE_INI="$WORK/die.ini"
 printf '[flash]\nmodel = %s/DeepSeek-V4-Flash.gguf\nctx = 8192\n' "$WORK/models" > "$DIE_INI"
 "$BIN" --port "$DIE_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/die-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/die-models" \
   --registry "$DIE_INI" --log "$WORK/die.log" \
   --self "$WORK/dies-later.sh" > "$WORK/die.out" 2>&1 &
 SUP9=$!
@@ -13912,7 +13912,7 @@ mkdir -p "$WORK/race-models"
 RACE_INI="$WORK/race.ini"
 printf '[flash]\nmodel = %s/DeepSeek-V4-Flash.gguf\nctx = 8192\n' "$WORK/models" > "$RACE_INI"
 "$BIN" --port "$RACE_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/race-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/race-models" \
   --registry "$RACE_INI" --log "$WORK/race.log" \
   --self "$WORK/pkg-worker-engine.sh" > "$WORK/race.out" 2>&1 &
 SUP10=$!
@@ -13941,7 +13941,7 @@ echo
 echo "== a flood of connections does not end the server =="
 FLOOD_PORT=$((PORT + 16))
 "$BIN" --port "$FLOOD_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/store-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/store-models" \
   --registry "$WORK/flood.ini" --log "$WORK/flood.log" \
   --self "$WORK/child.sh" > "$WORK/flood.out" 2>&1 &
 SUP10=$!
@@ -13986,7 +13986,7 @@ kill $SUP10 2>/dev/null; SUP10=; sleep 0.5
 
 TIGHT_PORT=$((PORT + 17))
 ( ulimit -n 48; exec "$BIN" --port "$TIGHT_PORT" --host 127.0.0.1 --no-peers \
-    --allow-control --dashboard-dir "$HERE/../console" \
+    --allow-control --dashboard-dir "$HERE/../app/console" \
     --models-dir "$WORK/store-models" --registry "$WORK/tight.ini" \
     --log "$WORK/tight.log" --self "$WORK/child.sh" ) > "$WORK/tight.out" 2>&1 &
 SUP10=$!
@@ -14031,7 +14031,7 @@ cat > "$WORK/store-nodes.json" <<EOF
 EOF
 rm -f "$WORK/store.ini"
 "$BIN" --port "$STORE_PORT" --host 127.0.0.1 --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/store-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/store-models" \
   --registry "$WORK/store.ini" --log "$WORK/store.log" \
   --self "$WORK/child.sh" --service "_ds4store$STORE_PORT._tcp" \
   --nodes-file "$WORK/store-nodes.json" > "$WORK/store.out" 2>&1 &
@@ -14165,7 +14165,7 @@ cat > "$WORK/look-nodes.json" <<EOF
 [{"nodeId":"portal","name":"a machine that answers html","host":"127.0.0.1","port":$PORTAL_PORT,"model":"","seenAt":0}]
 EOF
 "$BIN" --port "$LOOK_PORT" --host 127.0.0.1 --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/store-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/store-models" \
   --registry "$WORK/look.ini" --log "$WORK/look.log" \
   --self "$WORK/child.sh" --service "_ds4look$LOOK_PORT._tcp" \
   --nodes-file "$WORK/look-nodes.json" > "$WORK/look.out" 2>&1 &
@@ -14239,7 +14239,7 @@ cat > "$WORK/forget-nodes.json" <<EOF
 EOF
 "$BIN" --port "$FORGET_PORT" --host 127.0.0.1 --no-advertise \
   --service "_ds4forget${FORGET_PORT}_tcp" \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/forget.ini" --log "$WORK/forget.log" \
   --self "$WORK/child.sh" \
   --nodes-file "$WORK/forget-nodes.json" > "$WORK/forget.out" 2>&1 &
@@ -14282,14 +14282,14 @@ cat > "$WORK/self-nodes-a.json" <<EOF
 []
 EOF
 "$BIN" --port "$SELF_A" --host 127.0.0.1 --allow-control --no-advertise \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/self-a.log" \
   --service "_ds4self$SELF_B._tcp" \
   --nodes-file "$WORK/self-nodes-a.json" \
   --self "$WORK/child.sh" > "$WORK/self-a.out" 2>&1 &
 SUP_SELF_A=$!
 "$BIN" --port "$SELF_B" --host 127.0.0.1 --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/self-b.log" \
   --service "_ds4self$SELF_B._tcp" \
   --self "$WORK/child.sh" --nodes-file "$WORK/self-nodes.json" > "$WORK/self-b.out" 2>&1 &
@@ -14332,7 +14332,7 @@ with open(sys.argv[1], "wb") as f:
         f.write(struct.pack("<I", 9) + struct.pack("<Q", 1))
 PY
 "$BIN" --port "$CRAFT_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/craft-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/craft-models" \
   --registry "$WORK/craft.ini" --log "$WORK/craft.log" \
   --self "$WORK/child.sh" > "$WORK/craft.out" 2>&1 &
 SUP10=$!
@@ -14361,7 +14361,7 @@ TRUNK_PORT=$((PORT + 61))
 mkdir -p "$WORK/trunk-models"
 python3 "$HERE/make_fake_gguf.py" --set trunk "$WORK/trunk-models" >/dev/null 2>&1
 "$BIN" --port "$TRUNK_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/trunk-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/trunk-models" \
   --registry "$WORK/trunk.ini" --log "$WORK/trunk.log" \
   --self "$WORK/child.sh" > "$WORK/trunk.out" 2>&1 &
 SUP11=$!
@@ -14400,7 +14400,7 @@ m.gguf(sys.argv[2], "dfly2", "DFly2", 5, 262144, extra=(index + kv, 2))
 m.hy4(sys.argv[3], arch="hy4", conflicting=True)
 PY
 "$BIN" --port "$HY4_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/hy4-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/hy4-models" \
   --registry "$WORK/hy4.ini" --log "$WORK/hy4.log" \
   --self "$WORK/child.sh" > "$WORK/hy4.out" 2>&1 &
 SUP_HY4=$!
@@ -14671,7 +14671,7 @@ STREAM_PORT=$((PORT + 223))
 mkdir -p "$WORK/stream-models"
 python3 "$HERE/make_fake_gguf.py" --set slots "$WORK/stream-models" >/dev/null 2>&1
 "$BIN" --port "$STREAM_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/stream-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/stream-models" \
   --registry "$WORK/stream.ini" --log "$WORK/stream.log" \
   --self "$WORK/child.sh" > "$WORK/stream.out" 2>&1 &
 SUP_STREAM=$!
@@ -14986,7 +14986,7 @@ while [ $i -le 520 ]; do
   i=$((i + 1))
 done
 "$BIN" --port "$MANY_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$MANY_DIR" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$MANY_DIR" \
   --registry "$WORK/many.ini" --log "$WORK/many.log" \
   --self "$WORK/child.sh" > "$WORK/many.out" 2>&1 &
 SUP10=$!
@@ -15025,7 +15025,7 @@ python3 "$WORK/nolen.py" "$NOLEN_PORT" > /dev/null 2>&1 &
 NOLEN_PID=$!
 mkdir -p "$WORK/nolen-models"
 "$BIN" --port "$NOLEN_SUP" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/nolen-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/nolen-models" \
   --registry "$WORK/nolen.ini" --log "$WORK/nolen.log" \
   --self "$WORK/child.sh" > "$WORK/nolen.out" 2>&1 &
 SUP10=$!
@@ -15059,7 +15059,7 @@ FD_PORT=$((PORT + 60))
 mkdir -p "$WORK/fd-home/.ds4"
 HOME="$WORK/fd-home" "$BIN" --port "$FD_PORT" --host 127.0.0.1 --no-peers \
   --models-dir "$WORK/models" --registry "$WORK/fd.ini" \
-  --dashboard-dir "$HERE/../console" --log "$WORK/fd.log" > "$WORK/fd.out" 2>&1 &
+  --dashboard-dir "$HERE/../app/console" --log "$WORK/fd.log" > "$WORK/fd.out" 2>&1 &
 SUP_FD=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$FD_PORT/health" && break
@@ -15095,7 +15095,7 @@ ADOPT_DIR="$WORK/adopt"
 mkdir -p "$ADOPT_DIR/models"
 adopt_sup() {
   DS4_TEST_STEP=0.3 "$BIN" --port "$ADOPT_PORT" --host 127.0.0.1 \
-    --dashboard-dir "$HERE/../console" --models-dir "$ADOPT_DIR/models" \
+    --dashboard-dir "$HERE/../app/console" --models-dir "$ADOPT_DIR/models" \
     --registry "$ADOPT_DIR/models.ini" --log "$ADOPT_DIR/sup.log" \
     --no-peers --allow-control --downloader "$WORK/fake-downloader.sh" \
     --self "$WORK/child.sh" >> "$ADOPT_DIR/out.log" 2>&1 &
@@ -15216,7 +15216,7 @@ exec sleep 60
 EOF
 chmod +x "$CX_DIR/downloader.sh"
 DS4_LOCK_FILE="$CX_DIR/ds4.lock" "$BIN" --port "$CX_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$CX_DIR/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$CX_DIR/models" \
   --registry "$CX_DIR/models.ini" --log "$CX_DIR/sup.log" \
   --downloader "$CX_DIR/downloader.sh" --self "$WORK/child.sh" > "$CX_DIR/out" 2>&1 &
 SUP_CX=$!
@@ -16142,14 +16142,14 @@ echo "== /v1/models is the cluster's list, not one machine's =="
 V1M_A=$((PORT + 36))
 V1M_B=$((PORT + 37))
 V1M_SVC="_ds4v1m$PORT._tcp"
-mkdir -p "$WORK/v1m-a/.jucee" "$WORK/v1m-b/.jucee" "$WORK/v1m-a/models" "$WORK/v1m-b/models"
-printf '{"nodeId":"aaaa1111aaaa1111","friendlyName":"Models A"}\n' > "$WORK/v1m-a/.jucee/node.json"
-printf '{"nodeId":"bbbb2222bbbb2222","friendlyName":"Models B"}\n' > "$WORK/v1m-b/.jucee/node.json"
-printf '[{"nodeId":"bbbb2222bbbb2222","name":"Models B","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$V1M_B" > "$WORK/v1m-a/.jucee/nodes.json"
-printf '[{"nodeId":"aaaa1111aaaa1111","name":"Models A","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$V1M_A" > "$WORK/v1m-b/.jucee/nodes.json"
+mkdir -p "$WORK/v1m-a/.orchard" "$WORK/v1m-b/.orchard" "$WORK/v1m-a/models" "$WORK/v1m-b/models"
+printf '{"nodeId":"aaaa1111aaaa1111","friendlyName":"Models A"}\n' > "$WORK/v1m-a/.orchard/node.json"
+printf '{"nodeId":"bbbb2222bbbb2222","friendlyName":"Models B"}\n' > "$WORK/v1m-b/.orchard/node.json"
+printf '[{"nodeId":"bbbb2222bbbb2222","name":"Models B","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$V1M_B" > "$WORK/v1m-a/.orchard/nodes.json"
+printf '[{"nodeId":"aaaa1111aaaa1111","name":"Models A","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$V1M_A" > "$WORK/v1m-b/.orchard/nodes.json"
 printf '[flash]\nmodel = %s/DeepSeek-V4-Flash.gguf\nctx = 8192\n' "$WORK/models" \
-  > "$WORK/v1m-a/.jucee/models.ini"
-cp "$WORK/v1m-a/.jucee/models.ini" "$WORK/v1m-b/.jucee/models.ini"
+  > "$WORK/v1m-a/.orchard/models.ini"
+cp "$WORK/v1m-a/.orchard/models.ini" "$WORK/v1m-b/.orchard/models.ini"
 cat > "$WORK/v1m-a/child.sh" <<EOF
 #!/bin/sh
 exec python3 "$HERE/v1m_server.py" --ids glm-5.3,glm-5.3-reasoner "\$@"
@@ -16160,15 +16160,15 @@ exec python3 "$HERE/v1m_server.py" --ids qwen3.8-flash-next,glm-5.3 "\$@"
 EOF
 chmod +x "$WORK/v1m-a/child.sh" "$WORK/v1m-b/child.sh"
 HOME="$WORK/v1m-a" "$BIN" --port "$V1M_A" --host 127.0.0.1 --no-advertise \
-  --service "$V1M_SVC" --nodes-file "$WORK/v1m-a/.jucee/nodes.json" \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/v1m-a/models" \
-  --registry "$WORK/v1m-a/.jucee/models.ini" --log "$WORK/v1m-a/sup.log" \
+  --service "$V1M_SVC" --nodes-file "$WORK/v1m-a/.orchard/nodes.json" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/v1m-a/models" \
+  --registry "$WORK/v1m-a/.orchard/models.ini" --log "$WORK/v1m-a/sup.log" \
   --allow-control --self "$WORK/v1m-a/child.sh" > "$WORK/v1m-a/out" 2>&1 &
 SUP_V1M_A=$!
 HOME="$WORK/v1m-b" "$BIN" --port "$V1M_B" --host 127.0.0.1 --no-advertise \
-  --service "$V1M_SVC" --nodes-file "$WORK/v1m-b/.jucee/nodes.json" \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/v1m-b/models" \
-  --registry "$WORK/v1m-b/.jucee/models.ini" --log "$WORK/v1m-b/sup.log" \
+  --service "$V1M_SVC" --nodes-file "$WORK/v1m-b/.orchard/nodes.json" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/v1m-b/models" \
+  --registry "$WORK/v1m-b/.orchard/models.ini" --log "$WORK/v1m-b/sup.log" \
   --allow-control --self "$WORK/v1m-b/child.sh" > "$WORK/v1m-b/out" 2>&1 &
 SUP_V1M_B=$!
 for _ in $(seq 1 50); do
@@ -16321,8 +16321,8 @@ LD_SVC="_ds4load$PORT._tcp"
   || python3 "$HERE/make_fake_gguf.py" --set smoke "$WORK/models" >/dev/null 2>&1
 [ -f "$WORK/models/Qwen3.8-Spare.gguf" ] || python3 -c "import sys; sys.path.insert(0, '$HERE'); from make_fake_gguf import gguf; gguf('$WORK/models/Qwen3.8-Spare.gguf', 'qwen4exp', 'Qwen3.8 Spare', 30, 262144, size=2 << 20)"
 for side in a b; do
-  mkdir -p "$WORK/ld-$side/.jucee"
-  cat > "$WORK/ld-$side/.jucee/models.ini" <<EOF
+  mkdir -p "$WORK/ld-$side/.orchard"
+  cat > "$WORK/ld-$side/.orchard/models.ini" <<EOF
 [flash]
 model = $WORK/models/DeepSeek-V4-Flash.gguf
 ctx = 8192
@@ -16352,10 +16352,10 @@ mode = pipeline
 machines = this machine, Nowhere
 EOF
 done
-printf '{"nodeId":"aaaa5555aaaa5555","friendlyName":"Load A"}\n' > "$WORK/ld-a/.jucee/node.json"
-printf '{"nodeId":"bbbb6666bbbb6666","friendlyName":"Load B"}\n' > "$WORK/ld-b/.jucee/node.json"
-printf '[{"nodeId":"bbbb6666bbbb6666","name":"Load B","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$LD_B" > "$WORK/ld-a/.jucee/nodes.json"
-printf '[{"nodeId":"aaaa5555aaaa5555","name":"Load A","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$LD_A" > "$WORK/ld-b/.jucee/nodes.json"
+printf '{"nodeId":"aaaa5555aaaa5555","friendlyName":"Load A"}\n' > "$WORK/ld-a/.orchard/node.json"
+printf '{"nodeId":"bbbb6666bbbb6666","friendlyName":"Load B"}\n' > "$WORK/ld-b/.orchard/node.json"
+printf '[{"nodeId":"bbbb6666bbbb6666","name":"Load B","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$LD_B" > "$WORK/ld-a/.orchard/nodes.json"
+printf '[{"nodeId":"aaaa5555aaaa5555","name":"Load A","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$LD_A" > "$WORK/ld-b/.orchard/nodes.json"
 cat > "$WORK/ld-a/child.sh" <<EOF
 #!/bin/sh
 exec python3 "$HERE/v1m_server.py" --ids from-a "\$@"
@@ -16366,15 +16366,15 @@ exec python3 "$HERE/v1m_server.py" --ids from-b "\$@"
 EOF
 chmod +x "$WORK/ld-a/child.sh" "$WORK/ld-b/child.sh"
 HOME="$WORK/ld-a" "$BIN" --port "$LD_A" --host 127.0.0.1 --no-advertise \
-  --service "$LD_SVC" --nodes-file "$WORK/ld-a/.jucee/nodes.json" \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
-  --registry "$WORK/ld-a/.jucee/models.ini" --log "$WORK/ld-a/sup.log" \
+  --service "$LD_SVC" --nodes-file "$WORK/ld-a/.orchard/nodes.json" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
+  --registry "$WORK/ld-a/.orchard/models.ini" --log "$WORK/ld-a/sup.log" \
   --allow-control --self "$WORK/ld-a/child.sh" > "$WORK/ld-a/out" 2>&1 &
 SUP_LD_A=$!
 HOME="$WORK/ld-b" "$BIN" --port "$LD_B" --host 127.0.0.1 --no-advertise \
-  --service "$LD_SVC" --nodes-file "$WORK/ld-b/.jucee/nodes.json" \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
-  --registry "$WORK/ld-b/.jucee/models.ini" --log "$WORK/ld-b/sup.log" \
+  --service "$LD_SVC" --nodes-file "$WORK/ld-b/.orchard/nodes.json" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
+  --registry "$WORK/ld-b/.orchard/models.ini" --log "$WORK/ld-b/sup.log" \
   --allow-control --self "$WORK/ld-b/child.sh" > "$WORK/ld-b/out" 2>&1 &
 SUP_LD_B=$!
 for _ in $(seq 1 50); do
@@ -16580,9 +16580,9 @@ for _ in $(seq 1 40); do [ -z "$(ld_model "$back_port")" ] && break; sleep 0.25;
   || bad "a hold for a waiting job unloads an idle run after the hold's idle seconds, not the run's ttl" \
          "now: $(ld_model "$back_port") $(grep 'unloading' "$WORK/ld-$back_side/sup.log" | tail -1)"
 ld_hold "$back_port" DELETE '' > /dev/null
-mkdir -p "$WORK/ld-a/.jucee/benchmarks"
+mkdir -p "$WORK/ld-a/.orchard/benchmarks"
 printf '{"summary":{"id":"20261111-000000-c0de","status":"done","modelId":"spare","strategy":"helper","leader":"Load B","machines":["Load A","Load B"],"performance":[{"target":32768,"prefillTokensPerSecond":1200,"helper":{"helperLayers":12,"helperMsPerChunk":1200,"leaderLayers":18,"leaderMsPerChunk":720}}]}}\n' \
-  > "$WORK/ld-a/.jucee/benchmarks/20261111-000000-c0de.json"
+  > "$WORK/ld-a/.orchard/benchmarks/20261111-000000-c0de.json"
 cp_plan=$(curl -s --noproxy '*' --max-time 10 -X POST -H 'Content-Type: application/json' \
   -d '{"model":"spare","placement":"helper"}' "http://127.0.0.1:$LD_A/plan")
 printf '%s' "$cp_plan" | python3 -c '
@@ -16611,7 +16611,7 @@ for _ in $(seq 1 40); do
   sleep 0.25
 done
 for side in a b; do
-  printf '\n[cp-blend]\nblend = spare\nmode = helper\nmachines = Load A, Load B\n' >> "$WORK/ld-$side/.jucee/models.ini"
+  printf '\n[cp-blend]\nblend = spare\nmode = helper\nmachines = Load A, Load B\n' >> "$WORK/ld-$side/.orchard/models.ini"
 done
 curl -s --noproxy '*' -o /dev/null -X POST -H 'Content-Type: application/json' \
   -d '{"modelId":"spare","workers":[{"host":"127.0.0.1","port":'"$LD_B"',"node":"bbbb6666bbbb6666","modelId":"spare","role":"helper","layers":"0:9","listen":"0.0.0.0 9921"}]}' \
@@ -16626,18 +16626,18 @@ printf '%s' "$on_helper" | grep -q '"served_by":"from-a"' \
   || bad "a request on a Co-Prefill helper's machine is answered by the machine that leads, not by the helper" \
          "$(printf '%s' "$on_helper" | head -c 300) | $(grep 'load: routing request for cp-blend' "$WORK/ld-b/sup.log" | tail -1)"
 LD_C=$((PORT + 103))
-mkdir -p "$WORK/ld-c/.jucee"
-cp "$WORK/ld-a/.jucee/models.ini" "$WORK/ld-c/.jucee/models.ini"
-printf '{"nodeId":"cccc7777cccc7777","friendlyName":"Load C"}\n' > "$WORK/ld-c/.jucee/node.json"
-printf '[]\n' > "$WORK/ld-c/.jucee/nodes.json"
+mkdir -p "$WORK/ld-c/.orchard"
+cp "$WORK/ld-a/.orchard/models.ini" "$WORK/ld-c/.orchard/models.ini"
+printf '{"nodeId":"cccc7777cccc7777","friendlyName":"Load C"}\n' > "$WORK/ld-c/.orchard/node.json"
+printf '[]\n' > "$WORK/ld-c/.orchard/nodes.json"
 cat > "$WORK/ld-c/child.sh" <<EOF
 #!/bin/sh
 exec python3 "$HERE/v1m_server.py" --ids from-c "\$@"
 EOF
 chmod +x "$WORK/ld-c/child.sh"
 HOME="$WORK/ld-c" "$BIN" --port "$LD_C" --host 127.0.0.1 --no-advertise \
-  --nodes-file "$WORK/ld-c/.jucee/nodes.json" --models-dir "$WORK/models" \
-  --registry "$WORK/ld-c/.jucee/models.ini" --log "$WORK/ld-c/sup.log" \
+  --nodes-file "$WORK/ld-c/.orchard/nodes.json" --models-dir "$WORK/models" \
+  --registry "$WORK/ld-c/.orchard/models.ini" --log "$WORK/ld-c/sup.log" \
   --allow-control --self "$WORK/ld-c/child.sh" > "$WORK/ld-c/out" 2>&1 &
 SUP_LD_C=$!
 for _ in $(seq 1 50); do
@@ -16652,7 +16652,7 @@ curl -s --noproxy '*' --max-time 10 -o /dev/null -X DELETE "http://127.0.0.1:$LD
 for _ in $(seq 1 40); do [ -z "$(ld_model "$LD_C")" ] && break; sleep 0.25; done
 ld_hold "$LD_C" DELETE '' > /dev/null
 empty_after=$(curl -s --noproxy '*' --max-time 5 "http://127.0.0.1:$LD_C/reload")
-empty_disk=$(cat "$WORK/ld-c/.jucee/reload.json" 2>/dev/null || printf '{}')
+empty_disk=$(cat "$WORK/ld-c/.orchard/reload.json" 2>/dev/null || printf '{}')
 printf '%s\n%s\n' "$empty_after" "$empty_disk" | python3 -c '
 import json, sys
 api, disk = [json.loads(l) for l in sys.stdin.read().splitlines()[:2]]
@@ -16684,18 +16684,18 @@ curl -s --noproxy '*' -o /dev/null -X DELETE "http://127.0.0.1:$LD_C/instance"
 stop_pid "$SUP_LD_C"
 SUP_LD_C=
 LD_D=$((PORT + 104))
-mkdir -p "$WORK/ld-d/.jucee"
-cp "$WORK/ld-a/.jucee/models.ini" "$WORK/ld-d/.jucee/models.ini"
-printf '{"nodeId":"dddd8888dddd8888","friendlyName":"Load D"}\n' > "$WORK/ld-d/.jucee/node.json"
-printf '[]\n' > "$WORK/ld-d/.jucee/nodes.json"
+mkdir -p "$WORK/ld-d/.orchard"
+cp "$WORK/ld-a/.orchard/models.ini" "$WORK/ld-d/.orchard/models.ini"
+printf '{"nodeId":"dddd8888dddd8888","friendlyName":"Load D"}\n' > "$WORK/ld-d/.orchard/node.json"
+printf '[]\n' > "$WORK/ld-d/.orchard/nodes.json"
 cat > "$WORK/ld-d/child.sh" <<EOF
 #!/bin/sh
 exec python3 "$HERE/v1m_server.py" --ids from-d --status-kind helper --status-state seated "\$@"
 EOF
 chmod +x "$WORK/ld-d/child.sh"
 HOME="$WORK/ld-d" "$BIN" --port "$LD_D" --host 127.0.0.1 --no-advertise \
-  --nodes-file "$WORK/ld-d/.jucee/nodes.json" --models-dir "$WORK/models" \
-  --registry "$WORK/ld-d/.jucee/models.ini" --log "$WORK/ld-d/sup.log" \
+  --nodes-file "$WORK/ld-d/.orchard/nodes.json" --models-dir "$WORK/models" \
+  --registry "$WORK/ld-d/.orchard/models.ini" --log "$WORK/ld-d/sup.log" \
   --allow-control --self "$WORK/ld-d/child.sh" > "$WORK/ld-d/out" 2>&1 &
 SUP_LD_D=$!
 for _ in $(seq 1 50); do
@@ -16724,18 +16724,18 @@ curl -s --noproxy '*' -o /dev/null -X DELETE "http://127.0.0.1:$LD_D/instance"
 stop_pid "$SUP_LD_D"
 SUP_LD_D=
 LD_E=$((PORT + 105))
-mkdir -p "$WORK/ld-e/.jucee"
-cp "$WORK/ld-a/.jucee/models.ini" "$WORK/ld-e/.jucee/models.ini"
-printf '{"nodeId":"eeee9999eeee9999","friendlyName":"Load E"}\n' > "$WORK/ld-e/.jucee/node.json"
-printf '[]\n' > "$WORK/ld-e/.jucee/nodes.json"
+mkdir -p "$WORK/ld-e/.orchard"
+cp "$WORK/ld-a/.orchard/models.ini" "$WORK/ld-e/.orchard/models.ini"
+printf '{"nodeId":"eeee9999eeee9999","friendlyName":"Load E"}\n' > "$WORK/ld-e/.orchard/node.json"
+printf '[]\n' > "$WORK/ld-e/.orchard/nodes.json"
 cat > "$WORK/ld-e/child.sh" <<EOF
 #!/bin/sh
 exec python3 "$HERE/v1m_server.py" --ids from-e --status-kind worker --status-state serving --status-then connecting:2 "\$@"
 EOF
 chmod +x "$WORK/ld-e/child.sh"
 HOME="$WORK/ld-e" "$BIN" --port "$LD_E" --host 127.0.0.1 --no-advertise \
-  --nodes-file "$WORK/ld-e/.jucee/nodes.json" --models-dir "$WORK/models" \
-  --registry "$WORK/ld-e/.jucee/models.ini" --log "$WORK/ld-e/sup.log" \
+  --nodes-file "$WORK/ld-e/.orchard/nodes.json" --models-dir "$WORK/models" \
+  --registry "$WORK/ld-e/.orchard/models.ini" --log "$WORK/ld-e/sup.log" \
   --allow-control --self "$WORK/ld-e/child.sh" > "$WORK/ld-e/out" 2>&1 &
 SUP_LD_E=$!
 for _ in $(seq 1 50); do
@@ -16775,15 +16775,15 @@ SYNC_SVC="_ds4sync$PORT._tcp"
 SA="$WORK/sync-a"; SB="$WORK/sync-b"
 SYNC_A_ID=aaaa3333aaaa3333
 SYNC_B_ID=bbbb4444bbbb4444
-mkdir -p "$SA/.jucee" "$SB/.jucee" "$SA/models" "$SB/models"
+mkdir -p "$SA/.orchard" "$SB/.orchard" "$SA/models" "$SB/models"
 python3 "$HERE/make_fake_gguf.py" --set smoke "$SA/models" >/dev/null 2>&1
-printf '{"nodeId":"%s","friendlyName":"Sync A"}\n' "$SYNC_A_ID" > "$SA/.jucee/node.json"
-printf '{"nodeId":"%s","friendlyName":"Sync B"}\n' "$SYNC_B_ID" > "$SB/.jucee/node.json"
+printf '{"nodeId":"%s","friendlyName":"Sync A"}\n' "$SYNC_A_ID" > "$SA/.orchard/node.json"
+printf '{"nodeId":"%s","friendlyName":"Sync B"}\n' "$SYNC_B_ID" > "$SB/.orchard/node.json"
 printf '[{"nodeId":"%s","name":"Sync B","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' \
-  "$SYNC_B_ID" "$SYNC_B" > "$SA/.jucee/nodes.json"
+  "$SYNC_B_ID" "$SYNC_B" > "$SA/.orchard/nodes.json"
 printf '[{"nodeId":"%s","name":"Sync A","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' \
-  "$SYNC_A_ID" "$SYNC_A" > "$SB/.jucee/nodes.json"
-cat > "$SA/.jucee/models.ini" <<EOF
+  "$SYNC_A_ID" "$SYNC_A" > "$SB/.orchard/nodes.json"
+cat > "$SA/.orchard/models.ini" <<EOF
 [only-a]
 model = $SA/models/DeepSeek-V4-Flash.gguf
 ctx = 8192
@@ -16816,7 +16816,7 @@ blend = same
 mode = pipeline
 machines = this machine, Sync B
 EOF
-cat > "$SB/.jucee/models.ini" <<EOF
+cat > "$SB/.orchard/models.ini" <<EOF
 [drift]
 model = $SB/models/DeepSeek-V4-Flash.gguf
 ctx = 8192
@@ -16843,9 +16843,9 @@ ctx = 4096
 EOF
 start_sync() {
   HOME="$1" "$BIN" --port "$2" --host 127.0.0.1 --no-advertise \
-    --service "$SYNC_SVC" --nodes-file "$1/.jucee/nodes.json" \
-    --dashboard-dir "$HERE/../console" --models-dir "$1/models" \
-    --registry "$1/.jucee/models.ini" --log "$1/sup.log" \
+    --service "$SYNC_SVC" --nodes-file "$1/.orchard/nodes.json" \
+    --dashboard-dir "$HERE/../app/console" --models-dir "$1/models" \
+    --registry "$1/.orchard/models.ini" --log "$1/sup.log" \
     --allow-control --self "$WORK/child.sh" >> "$1/out" 2>&1 &
 }
 start_sync "$SA" "$SYNC_A"; SUP_SYNC_A=$!
@@ -16871,7 +16871,7 @@ within() {
     sleep 0.5
   done
 }
-A_INI="$SA/.jucee/models.ini"; B_INI="$SB/.jucee/models.ini"
+A_INI="$SA/.orchard/models.ini"; B_INI="$SB/.orchard/models.ini"
 
 within 25 hassec "$B_INI" only-a \
   && ok "an entry one machine holds reaches the other" \
@@ -17084,7 +17084,7 @@ within 25 late_from "$SYNC_B_ID" \
   || bad "a machine asks about an entry" "$(curl -s --noproxy '*' "http://127.0.0.1:$SYNC_A/models" | head -c 400)"
 kill "$SUP_SYNC_B" 2>/dev/null; wait "$SUP_SYNC_B" 2>/dev/null
 SYNC_B_NEW=bbbb5555bbbb5555
-printf '{"nodeId":"%s","friendlyName":"Sync B"}\n' "$SYNC_B_NEW" > "$SB/.jucee/node.json"
+printf '{"nodeId":"%s","friendlyName":"Sync B"}\n' "$SYNC_B_NEW" > "$SB/.orchard/node.json"
 start_sync "$SB" "$SYNC_B"; SUP_SYNC_B=$!
 within 25 late_from "$SYNC_B_NEW" \
   && ok "and asks once when it comes back as another" \
@@ -17099,32 +17099,32 @@ echo "== auto-registration does not duplicate a model the cluster registry alrea
 AD_A=$((PORT + 480)); AD_B=$((PORT + 481))
 AA="$WORK/ad-a"; AB="$WORK/ad-b"
 AA_ID=aaaa7777aaaa7777; AB_ID=bbbb8888bbbb8888
-mkdir -p "$AA/.jucee" "$AB/.jucee" "$AA/models" "$AB/models"
+mkdir -p "$AA/.orchard" "$AB/.orchard" "$AA/models" "$AB/models"
 python3 "$HERE/make_fake_gguf.py" --set smoke "$AA/models" >/dev/null 2>&1
 cp "$AA/models/DeepSeek-V4-Flash.gguf" "$AB/models/DeepSeek-V4-Flash.gguf"
-printf '{"nodeId":"%s","friendlyName":"Auto A"}\n' "$AA_ID" > "$AA/.jucee/node.json"
-printf '{"nodeId":"%s","friendlyName":"Auto B"}\n' "$AB_ID" > "$AB/.jucee/node.json"
-printf '[{"nodeId":"%s","host":"127.0.0.1","port":%d}]\n' "$AB_ID" "$AD_B" > "$AA/.jucee/nodes.json"
-printf '[{"nodeId":"%s","host":"127.0.0.1","port":%d}]\n' "$AA_ID" "$AD_A" > "$AB/.jucee/nodes.json"
+printf '{"nodeId":"%s","friendlyName":"Auto A"}\n' "$AA_ID" > "$AA/.orchard/node.json"
+printf '{"nodeId":"%s","friendlyName":"Auto B"}\n' "$AB_ID" > "$AB/.orchard/node.json"
+printf '[{"nodeId":"%s","host":"127.0.0.1","port":%d}]\n' "$AB_ID" "$AD_B" > "$AA/.orchard/nodes.json"
+printf '[{"nodeId":"%s","host":"127.0.0.1","port":%d}]\n' "$AA_ID" "$AD_A" > "$AB/.orchard/nodes.json"
 printf '[canonical]\nmodel = %s/models/DeepSeek-V4-Flash.gguf\nctx = 8192\nrev = 1797000000000-%s\n' \
-  "$AA" "$AA_ID" > "$AA/.jucee/models.ini"
-: > "$AB/.jucee/models.ini"
+  "$AA" "$AA_ID" > "$AA/.orchard/models.ini"
+: > "$AB/.orchard/models.ini"
 ad_start() {
   HOME="$1" "$BIN" --port "$2" --host 127.0.0.1 --no-advertise \
-    --service "_ds4ad$PORT._tcp" --nodes-file "$1/.jucee/nodes.json" \
-    --dashboard-dir "$HERE/../console" --models-dir "$1/models" \
-    --registry "$1/.jucee/models.ini" --log "$1/.jucee/sup.log" \
+    --service "_ds4ad$PORT._tcp" --nodes-file "$1/.orchard/nodes.json" \
+    --dashboard-dir "$HERE/../app/console" --models-dir "$1/models" \
+    --registry "$1/.orchard/models.ini" --log "$1/.orchard/sup.log" \
     --allow-control --self "$WORK/child.sh" >> "$1/out" 2>&1 &
 }
 ad_start "$AA" "$AD_A"; SUP_SYNC_A=$!
 ad_start "$AB" "$AD_B"; SUP_SYNC_B=$!
 ad_ok=0
 for _ in $(seq 1 60); do
-  if grep -qxF '[canonical]' "$AB/.jucee/models.ini" \
-    && ! grep -qxF '[DeepSeek-V4-Flash]' "$AB/.jucee/models.ini" \
-    && ! grep -qxF '[DeepSeek-V4-Flash]' "$AA/.jucee/models.ini" \
-    && grep -q 'registry: DeepSeek-V4-Flash auto-registered from DeepSeek-V4-Flash.gguf' "$AB/.jucee/sup.log" \
-    && grep -q 'registry: dropped auto-registered duplicate DeepSeek-V4-Flash' "$AB/.jucee/sup.log"; then
+  if grep -qxF '[canonical]' "$AB/.orchard/models.ini" \
+    && ! grep -qxF '[DeepSeek-V4-Flash]' "$AB/.orchard/models.ini" \
+    && ! grep -qxF '[DeepSeek-V4-Flash]' "$AA/.orchard/models.ini" \
+    && grep -q 'registry: DeepSeek-V4-Flash auto-registered from DeepSeek-V4-Flash.gguf' "$AB/.orchard/sup.log" \
+    && grep -q 'registry: dropped auto-registered duplicate DeepSeek-V4-Flash' "$AB/.orchard/sup.log"; then
     ad_ok=1; break
   fi
   sleep 0.5
@@ -17132,7 +17132,7 @@ done
 [ "$ad_ok" = 1 ] \
   && ok "a fresh empty registry auto-registers after cluster sync and keeps only the canonical id" \
   || bad "a fresh empty registry auto-registers after cluster sync and keeps only the canonical id" \
-         "$(cat "$AB/.jucee/models.ini")"
+         "$(cat "$AB/.orchard/models.ini")"
 kill "$SUP_SYNC_A" "$SUP_SYNC_B" 2>/dev/null
 wait "$SUP_SYNC_A" "$SUP_SYNC_B" 2>/dev/null
 SUP_SYNC_A=; SUP_SYNC_B=
@@ -17147,7 +17147,7 @@ HELD_LAN=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/n
 HELD_HOST=${HELD_LAN:-127.0.0.1}
 HELD_BIND=127.0.0.1
 [ -n "$HELD_LAN" ] && HELD_BIND=0.0.0.0
-mkdir -p "$HA/.jucee" "$HB/.jucee" "$HA/models" "$HB/models" "$HA/companions"
+mkdir -p "$HA/.orchard" "$HB/.orchard" "$HA/models" "$HB/models" "$HA/companions"
 python3 - "$HERE" "$HA" "$HB" <<'PY' >/dev/null 2>&1
 import sys
 from pathlib import Path
@@ -17164,14 +17164,14 @@ index = m.kv_u32s("dfly2.target_index_layers", [25, 29, 33, 37, 41])
 kv = m.kv_u32s("dfly2.target_kv_layers", [21, 29, 33, 37, 41])
 m.gguf(a / "companions/Held-DFly2.gguf", "dfly2", "DFly2", 5, 262144, extra=(index + kv, 2))
 PY
-printf '{"nodeId":"%s","friendlyName":"Held A"}\n' "$HELD_A_ID" > "$HA/.jucee/node.json"
-printf '{"nodeId":"%s","friendlyName":"Held B"}\n' "$HELD_B_ID" > "$HB/.jucee/node.json"
+printf '{"nodeId":"%s","friendlyName":"Held A"}\n' "$HELD_A_ID" > "$HA/.orchard/node.json"
+printf '{"nodeId":"%s","friendlyName":"Held B"}\n' "$HELD_B_ID" > "$HB/.orchard/node.json"
 printf '[{"nodeId":"%s","name":"Held B","host":"%s","port":%d,"model":"","seenAt":0}]\n' \
-  "$HELD_B_ID" "$HELD_HOST" "$HELD_B" > "$HA/.jucee/nodes.json"
+  "$HELD_B_ID" "$HELD_HOST" "$HELD_B" > "$HA/.orchard/nodes.json"
 printf '[{"nodeId":"%s","name":"Held A","host":"%s","port":%d,"model":"","seenAt":0}]\n' \
-  "$HELD_A_ID" "$HELD_HOST" "$HELD_A" > "$HB/.jucee/nodes.json"
-printf '[held]\nmodel = %s/models/Held-MoE.gguf\nctx = 8192\n' "$HA" > "$HA/.jucee/models.ini"
-cat >> "$HA/.jucee/models.ini" <<EOF
+  "$HELD_A_ID" "$HELD_HOST" "$HELD_A" > "$HB/.orchard/nodes.json"
+printf '[held]\nmodel = %s/models/Held-MoE.gguf\nctx = 8192\n' "$HA" > "$HA/.orchard/models.ini"
+cat >> "$HA/.orchard/models.ini" <<EOF
 
 [held-hy4]
 model = $HA/models/Held-HY4.gguf
@@ -17180,7 +17180,7 @@ ctx = 65536
 mtp_model = $HA/companions/Held-DFly2.gguf
 dflash = true
 EOF
-: > "$HB/.jucee/models.ini"
+: > "$HB/.orchard/models.ini"
 cat > "$WORK/held-peer.py" <<'PY'
 import json, sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -17207,9 +17207,9 @@ HELD_BIG_PID=$!
 for h in "$HA $HELD_A" "$HB $HELD_B"; do
   set -- $h
   HOME="$1" "$BIN" --port "$2" --host "$HELD_BIND" --no-advertise \
-    --service "$HELD_SVC" --nodes-file "$1/.jucee/nodes.json" \
-    --dashboard-dir "$HERE/../console" --models-dir "$1/models" \
-    --registry "$1/.jucee/models.ini" --log "$1/sup.log" \
+    --service "$HELD_SVC" --nodes-file "$1/.orchard/nodes.json" \
+    --dashboard-dir "$HERE/../app/console" --models-dir "$1/models" \
+    --registry "$1/.orchard/models.ini" --log "$1/sup.log" \
     --allow-control --self "$WORK/child.sh" >> "$1/out" 2>&1 &
   [ "$2" = "$HELD_A" ] && SUP_HELD_A=$! || SUP_HELD_B=$!
 done
@@ -17295,8 +17295,8 @@ held_within 25 held_draft_plan remote > "$WORK/held-draft.out" 2>&1 \
   || bad "a synced HY4 entry uses its holder's configured DFly2 for the resident Pipeline and the picker row" "$(tail -4 "$WORK/held-draft.out")"
 if [ -n "$HELD_LAN" ]; then
   held_key=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
-  printf '%s\n' "$held_key" > "$HA/.jucee/cluster.key"
-  printf '%s\n' "$held_key" > "$HB/.jucee/cluster.key"
+  printf '%s\n' "$held_key" > "$HA/.orchard/cluster.key"
+  printf '%s\n' "$held_key" > "$HB/.orchard/cluster.key"
   python3 -c 'import sys; f = open(sys.argv[1], "r+b"); f.truncate(f.seek(0, 2) + 32); f.close()' \
     "$HA/companions/Held-DFly2.gguf"
   held_within 25 held_draft_plan remote > "$WORK/held-draft.out" 2>&1 \
@@ -17315,21 +17315,21 @@ rm -f "$HB/models/Held-DFly2.gguf"
 held_draft_plan local > "$WORK/held-draft.out" 2>&1 \
   && ok "removing the malformed local draft makes the matching holder capture usable again" \
   || bad "removing the malformed local draft makes the matching holder capture usable again" "$(tail -4 "$WORK/held-draft.out")"
-cp "$HB/.jucee/models.ini" "$HB/held-registry"
+cp "$HB/.orchard/models.ini" "$HB/held-registry"
 awk -v from="$HB/models/Held-DFly2.gguf" -v to="$HB/models/Missing-DFly2.gguf" \
   '$0 == "mtp_model = " from { $0 = "mtp_model = " to } { print }' \
   "$HB/held-registry" > "$HB/draft-mismatch"
-mv "$HB/draft-mismatch" "$HB/.jucee/models.ini"
+mv "$HB/draft-mismatch" "$HB/.orchard/models.ini"
 held_draft_plan mismatch > "$WORK/held-draft.out" 2>&1 \
   && ok "the holder's cached draft cannot supply layers for a different configured file at the same revision" \
   || bad "the holder's cached draft cannot supply layers for a different configured file at the same revision" "$(tail -4 "$WORK/held-draft.out")"
 awk -v drop="$HB/models/Held-DFly2.gguf" '$0 != "mtp_model = " drop' \
   "$HB/held-registry" > "$HB/draft-unconfigured"
-mv "$HB/draft-unconfigured" "$HB/.jucee/models.ini"
+mv "$HB/draft-unconfigured" "$HB/.orchard/models.ini"
 held_draft_plan unconfigured > "$WORK/held-draft.out" 2>&1 \
   && ok "removing the configured draft restores an undrafted Pipeline without borrowing the old capture" \
   || bad "removing the configured draft restores an undrafted Pipeline without borrowing the old capture" "$(tail -4 "$WORK/held-draft.out")"
-mv "$HB/held-registry" "$HB/.jucee/models.ini"
+mv "$HB/held-registry" "$HB/.orchard/models.ini"
 mv "$HA/companions/Held-DFly2.gguf" "$HA/companions/removed"
 held_within 25 held_draft_plan missing > "$WORK/held-draft.out" 2>&1 \
   && ok "removing just the draft withdraws the layer evidence while its base holder stays listed" \
@@ -17388,7 +17388,7 @@ TS_ROOMY_PID=$!
 python3 "$WORK/ts-peer.py" "$TS_WHOLE" $((500 << 30)) "$TS/pull-whole" 1 &
 TS_WHOLE_PID=$!
 "$BIN" --port "$TS_LEAD" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$TS/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$TS/models" \
   --registry "$TS/models.ini" --log "$TS/lead.log" \
   --self "$WORK/child.sh" > "$TS/lead.out" 2>&1 &
 SUP_TS=$!
@@ -17468,7 +17468,7 @@ for _ in $(seq 1 50); do
   sleep 0.1
 done
 "$BIN" --port "$PSPACE_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$PSPACE/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$PSPACE/models" \
   --registry "$PSPACE/models.ini" --log "$PSPACE/sup.log" \
   --self "$WORK/child.sh" > "$PSPACE/out" 2>&1 &
 SUP_PSPACE=$!
@@ -17528,7 +17528,7 @@ FAKE_CHAT_SECONDS=0.4 FAKE_ANSWER="The answer is A." FAKE_DRAFTS="6,20,10" FAKE_
 FAKE_PROMPTS_LOG="$WORK/bench-prompts.jsonl" \
 "$BIN" --port "$BENCH_PORT" --host 127.0.0.1 --no-advertise --allow-control \
   --service "_ds4b$BENCH_PORT._tcp" --nodes-file "$WORK/bench-nodes.json" \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/bench.ini" --log "$WORK/bench.log" \
   --self "$WORK/bench-engine.sh" > "$WORK/bench.out" 2>&1 &
 SUP_BENCH=$!
@@ -17653,7 +17653,7 @@ bench_get /instance | grep -q '"state":"off"' \
   && ok "and stops what it started" || bad "and stops what it started" "$(bench_get /instance | head -c 200)"
 
 result=$(bench_get "/bench/results/$BENCH_ID")
-printf '%s' "$result" | BENCH_ARC="$HERE/../bench/data/arc.jsonl" python3 -c '
+printf '%s' "$result" | BENCH_ARC="$HERE/../app/bench/data/arc.jsonl" python3 -c '
 import json, os, sys
 def fnv(b):
     h = 1469598103934665603
@@ -17736,7 +17736,7 @@ assert any(h.startswith("Benchmark test 256.1. Read this Python source.") for h 
 assert any(h.startswith("Benchmark warm-up 1000. Read this Python source.") for h in heads), heads
 PY
 
-bench_get /bench | BENCH_ARC="$HERE/../bench/data/arc.jsonl" python3 -c '
+bench_get /bench | BENCH_ARC="$HERE/../app/bench/data/arc.jsonl" python3 -c '
 import json, os, sys
 d = json.load(sys.stdin)
 first = [json.loads(l)["answer"] for l in open(os.environ["BENCH_ARC"]).read().splitlines()[:5]]
@@ -17906,7 +17906,7 @@ def write(mock, real, folder, *ids):
     save(ids[2], variant("Flash", "qwen38-q4k", "Qwen3.8-Flash-Next-Q4.gguf"))
     rec = json.load(open(real))
     for m in rec.get("machines") or []:
-        m.setdefault("build", {})["git"] = "jucee-supervisor-0000000"
+        m.setdefault("build", {})["git"] = "orchard-supervisor-0000000"
     save(ids[3], rec)
 
 
@@ -17935,7 +17935,7 @@ def private(got, record):
 def shape(got, record):
     d = json.load(open(got))
     s = json.load(open(record))["summary"]
-    assert d["schema"] == "jucee.bench.v1" and d["client"]["source"] == "console", d["client"]
+    assert d["schema"] == "orchard.bench.v1" and d["client"]["source"] == "console", d["client"]
     for m in d["setup"]["machines"]:
         assert set(m) <= ALLOWED_MACHINE, m
     import datetime
@@ -17959,7 +17959,7 @@ SHARE_KESTREL=20200102-000000-sharekestrel
 SHARE_FLASH=20200102-000000-shareflash
 SHARE_REAL=20200102-000000-sharereal
 bench_get "/bench/results/$BENCH_ID" > "$WORK/share-real-record.json"
-python3 "$WORK/share_check.py" write "$HERE/../console/mock/bench-result.json" "$WORK/share-real-record.json" \
+python3 "$WORK/share_check.py" write "$HERE/../app/console/mock/bench-result.json" "$WORK/share-real-record.json" \
   "$WORK/benchmarks" "$SHARE_MOCK" "$SHARE_KESTREL" "$SHARE_FLASH" "$SHARE_REAL"
 share_export() {
   if [ -n "${2:-}" ]; then
@@ -18088,7 +18088,7 @@ g = got[0]
 assert g["body"] == open(sys.argv[2]).read(), (g["body"][:200],)
 assert g["path"] == "/api/v1/submissions" and g["type"] == "application/json" and g["origin"] is None, g
 said = json.load(open(sys.argv[3]))
-assert said == {"code": 201, "id": "abcdefgh23", "link": "https://jucee.ai/benchmarks/#run=abcdefgh23"}, said
+assert said == {"code": 201, "id": "abcdefgh23", "link": "https://github.com/ahmed86-star/orchard/benchmarks/#run=abcdefgh23"}, said
 ' "$WORK/community-got" "$WORK/share-shown.json" "$WORK/share-sent.json" 2>"$WORK/share.err" \
   && ok "Share sends exactly the shown JSON, once, and says where it was published" \
   || bad "Share sends exactly the shown JSON, once, and says where it was published" "HTTP $code $(tail -c 400 "$WORK/share.err")"
@@ -18134,12 +18134,12 @@ code=$(share_send "$SHARE_MOCK" "Fans on auto" "$WORK/share-shown.json"); grep -
   && ok "when Community Benchmarks cannot be reached, the Console says the upload failed" \
   || bad "when Community Benchmarks cannot be reached, the Console says the upload failed" "HTTP $code $(cat "$WORK/share-sent.json")"
 SHARE_RO_PORT=$((PORT + 423))
-mkdir -p "$WORK/share-ro/benchmarks" "$WORK/share-ro/.jucee"
+mkdir -p "$WORK/share-ro/benchmarks" "$WORK/share-ro/.orchard"
 cp "$WORK/benchmarks/$SHARE_MOCK.json" "$WORK/share-ro/benchmarks/"
 : > "$WORK/share-ro/registry.ini"
 HOME="$WORK/share-ro" DS4_LOCK_FILE="$WORK/share-ro/ds4.lock" \
 "$BIN" --port "$SHARE_RO_PORT" --host 127.0.0.1 --no-advertise --no-peers \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/share-ro/registry.ini" --log "$WORK/share-ro/supervisor.log" > "$WORK/share-ro/stdout" 2>&1 &
 SUP_SHARE_RO=$!
 for _ in $(seq 1 50); do
@@ -18156,8 +18156,8 @@ kill "$SUP_SHARE_RO" 2>/dev/null
 wait "$SUP_SHARE_RO" 2>/dev/null
 [ "$code" = 200 ] && [ "$code_post" = 200 ] && [ "$code_send" = 403 ] \
   && python3 "$WORK/share_check.py" same "$WORK/share-ro.json" "$HERE/fixtures/community-payload.json" 2>"$WORK/share.err" \
-  && ok "a read-only Jucee still exports, and does not send" \
-  || bad "a read-only Jucee still exports, and does not send" "HTTP $code $code_post $code_send $(tail -c 300 "$WORK/share.err")"
+  && ok "a read-only Orchard still exports, and does not send" \
+  || bad "a read-only Orchard still exports, and does not send" "HTTP $code $code_post $code_send $(tail -c 300 "$WORK/share.err")"
 rm -f "$WORK/benchmarks/$SHARE_MOCK.json" "$WORK/benchmarks/$SHARE_KESTREL.json" "$WORK/benchmarks/$SHARE_FLASH.json" "$WORK/benchmarks/$SHARE_REAL.json"
 
 bench_get /bench/results | python3 -c '
@@ -18201,13 +18201,13 @@ assert len(ids) == 512 and ids[:2] == [os.environ["BENCH_ID"], "20200101-000000-
 ' 2>"$WORK/bench-check.err" && ok "the newest result is listed however many the machine keeps" \
   || bad "the newest result is listed however many the machine keeps" "$(tail -c 300 "$WORK/bench-check.err")"
 rm -f "$WORK"/benchmarks/20200101-000000-*.json
-mkdir -p "$WORK/bench-peer/.jucee"
-printf '{"nodeId":"bench-peer","friendlyName":"Bench peer"}\n' > "$WORK/bench-peer/.jucee/node.json"
+mkdir -p "$WORK/bench-peer/.orchard"
+printf '{"nodeId":"bench-peer","friendlyName":"Bench peer"}\n' > "$WORK/bench-peer/.orchard/node.json"
 cp "$WORK/bench.ini" "$WORK/bench-peer/registry.ini"
 HOME="$WORK/bench-peer" DS4_LOCK_FILE="$WORK/bench-peer/ds4.lock" \
 FAKE_CHAT_SECONDS=0.4 FAKE_TOKENS_BY_WORDS=1 \
 "$BIN" --port "$BENCH_PEER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/bench-peer/registry.ini" --log "$WORK/bench-peer/supervisor.log" \
   --self "$WORK/bench-engine.sh" > "$WORK/bench-peer/stdout" 2>&1 &
 SUP_BENCH_PEER=$!
@@ -18245,7 +18245,7 @@ else
     "HTTP $local_code, $remote_code, $code; $remote_start $(tail -c 300 "$WORK/bench-peer-ready.err")"
 fi
 mkdir -p "$WORK/bench-peer/benchmarks"
-cp "$HERE/../console/mock/bench-result.json" "$WORK/bench-peer/benchmarks/$SHARE_MOCK.json"
+cp "$HERE/../app/console/mock/bench-result.json" "$WORK/bench-peer/benchmarks/$SHARE_MOCK.json"
 code=$(curl -s --noproxy '*' -o "$WORK/share-relay.json" -w '%{http_code}' \
   "http://127.0.0.1:$BENCH_PORT/bench/results/$SHARE_MOCK/export?node=bench-peer")
 code_post=$(curl -s --noproxy '*' -o "$WORK/share-relay-post.json" -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
@@ -18285,7 +18285,7 @@ code=$(bench_post /bench "$(bench_body '"performance":{"promptLengths":[200000],
   || bad "a benchmark longer than its model was trained for is refused before anything loads" "HTTP $code $(cat "$WORK/bench-reply")"
 code=$(bench_post /bench "$(bench_body '"performance":{"promptLengths":[400000],"generationTokens":8},"intelligence":null' | sed 's/"flash"/"longer"/g')")
 bench_wait_done
-python3 - "$WORK/bench-prompts.jsonl" "$HERE/../bench/corpus.txt" <<'PY' 2>"$WORK/bench-long.err" \
+python3 - "$WORK/bench-prompts.jsonl" "$HERE/../app/bench/corpus.txt" <<'PY' 2>"$WORK/bench-long.err" \
   && ok "a prompt longer than its text stops short of repeating it" \
   || bad "a prompt longer than its text stops short of repeating it" "HTTP $code $(tail -c 300 "$WORK/bench-long.err")"
 import json, os, sys
@@ -18447,10 +18447,11 @@ fi
 exec "$WORK/fake-downloader.sh" "\$@"
 EOF
 chmod +x "$AUTO_DIR/downloader.sh"
-JUCEE_TEST_SHARE_AUTO=1 JUCEE_TEST_SHARE_FAST=1 FAKE_CHAT_SECONDS=0.05 FAKE_TOKENS_BY_WORDS=1 \
+printf 'community_upload = true\n' > "$AUTO_DIR/engine.ini"
+ORCHARD_TEST_SHARE_AUTO=1 ORCHARD_TEST_SHARE_FAST=1 FAKE_CHAT_SECONDS=0.05 FAKE_TOKENS_BY_WORDS=1 \
 "$BIN" --port "$AUTO_PORT" --host 127.0.0.1 --no-advertise --allow-control \
   --service "_ds4u$AUTO_PORT._tcp" --nodes-file "$AUTO_DIR/nodes.json" \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" --downloader "$AUTO_DIR/downloader.sh" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" --downloader "$AUTO_DIR/downloader.sh" \
   --registry "$AUTO_DIR/auto.ini" --log "$AUTO_DIR/auto.log" \
   --self "$AUTO_DIR/engine.sh" > "$AUTO_DIR/auto.out" 2>&1 &
 SUP_AUTO=$!
@@ -18475,11 +18476,11 @@ for _ in $(seq 1 80); do
   sleep 0.25
 done
 auto_build=$(auto_get /console-version | python3 -c 'import json,sys; print(json.load(sys.stdin)["git"])' 2>/dev/null)
-if printf '%s' "$auto_build" | grep -Eq '^jucee-supervisor-[0-9a-f]{7,40}$'; then auto_clean=yes; else auto_clean=no; fi
+if printf '%s' "$auto_build" | grep -Eq '^orchard-supervisor-[0-9a-f]{7,40}$'; then auto_clean=yes; else auto_clean=no; fi
 { { [ "$auto_clean" = yes ] && [ "$auto_state" = published ] && [ "$(auto_got)" = 1 ] \
     && [ "$(auto_field "$AUTO_ID" run)" = abcdefgh34 ]; } \
   || { [ "$auto_clean" = no ] && [ "$auto_state" = skipped ] && [ "$(auto_got)" = 0 ] \
-       && auto_field "$AUTO_ID" message | grep -q 'clean Jucee build'; }; } \
+       && auto_field "$AUTO_ID" message | grep -q 'clean Orchard build'; }; } \
   && [ "$code" = 202 ] && [ -f "$AUTO_DIR/benchmarks/$AUTO_ID.json" ] \
   && ok "a finished run is uploaded by itself, once" \
   || bad "a finished run is uploaded by itself, once" "HTTP $code build=$auto_build state=$auto_state got=$(auto_got) $(cat "$AUTO_DIR/benchmarks/$AUTO_ID.upload" 2>/dev/null)"
@@ -18488,7 +18489,7 @@ python3 - "$AUTO_DIR/benchmarks/$AUTO_ID.json" "$AUTO_DIR/benchmarks" "$BIG_FILE
 import json, os, sys
 rec = json.load(open(sys.argv[1]))
 for m in rec.get("machines") or []:
-    m.setdefault("build", {})["git"] = "jucee-supervisor-0000000"
+    m.setdefault("build", {})["git"] = "orchard-supervisor-0000000"
 for rid in ("20200103-000000-autook", "20200103-000000-autodown", "20200103-000000-autobad",
             "20200103-000000-autobusy", "20200103-000000-autofive", "20200103-000000-autolast",
             "20200103-000000-autoodd", "20200103-000000-autorev", "20200103-000000-autolong0123456789abcdef",
@@ -18531,7 +18532,7 @@ assert body == shown, "sent differs from the export"
   && [ "$(auto_got)" = 1 ] && [ "$(auto_field "$OK_ID" run)" = abcdefgh34 ] \
   && ok "it sends the JSON the Console downloads as Shareable JSON, less the model's file name and plus the Mac id, which the download leaves out" \
   || bad "it sends the JSON the Console downloads as Shareable JSON, less the model's file name and plus the Mac id, which the download leaves out" "state=$(auto_field "$OK_ID" state) got=$(auto_got) $(tail -c 300 "$AUTO_DIR/err")"
-MAC_FILE="$HOME/.jucee/community-mac-id"
+MAC_FILE="$HOME/.orchard/community-mac-id"
 python3 -c '
 import json, os, re, stat, sys
 body = json.loads(json.loads(sys.argv[1])["body"])
@@ -18541,7 +18542,7 @@ assert open(sys.argv[2]).read() == mac + "\n", "the file holds another id"
 assert stat.S_IMODE(os.stat(sys.argv[2]).st_mode) == 0o600, oct(os.stat(sys.argv[2]).st_mode)
 node = json.load(open(sys.argv[3])).get("nodeId", "")
 assert node and node not in mac, "the Mac id carries the node id"
-' "$sent" "$MAC_FILE" "$HOME/.jucee/node.json" 2>"$AUTO_DIR/err" \
+' "$sent" "$MAC_FILE" "$HOME/.orchard/node.json" 2>"$AUTO_DIR/err" \
   && ok "it sends a random id for this Mac, kept in its own private file and not the node id" \
   || bad "it sends a random id for this Mac, kept in its own private file and not the node id" "$(tail -c 300 "$AUTO_DIR/err")"
 OWN_ID=20200103-000000-autoown
@@ -18552,7 +18553,7 @@ sleep 2
 own_export=$(curl -s --noproxy '*' "http://127.0.0.1:$AUTO_PORT/bench/results/$OWN_ID/export" \
   | python3 -c 'import json,sys; m=json.load(sys.stdin)["model"]; print("catalog" if "catalogId" in m else m.get("file", ""))' 2>/dev/null)
 [ "$(auto_field "$OWN_ID" state)" = skipped ] && [ "$(auto_got)" = 0 ] \
-  && [ "$(auto_field "$OWN_ID" message)" = "Only models from Jucee's catalog upload by themselves. Share this one by hand to check it first." ] \
+  && [ "$(auto_field "$OWN_ID" message)" = "Only models from Orchard's catalog upload by themselves. Share this one by hand to check it first." ] \
   && [ "$own_export" = deepseek-q2.gguf ] \
   && ok "a model that is not in the catalog never uploads by itself, since its file name is the user's own words; by hand it still can" \
   || bad "a model that is not in the catalog never uploads by itself, since its file name is the user's own words; by hand it still can" "state=$(auto_field "$OWN_ID" state) got=$(auto_got) export=$own_export $(auto_field "$OWN_ID" message)"
@@ -18569,7 +18570,7 @@ auto_get /bench/results | python3 -c '
 import json, sys
 rows = {r["id"]: r for r in json.load(sys.stdin)["results"]}
 up = rows[sys.argv[1]]["upload"]
-assert up == {"state": "published", "link": "https://jucee.ai/benchmarks/#run=abcdefgh34"}, up
+assert up == {"state": "published", "link": "https://github.com/ahmed86-star/orchard/benchmarks/#run=abcdefgh34"}, up
 ' "$OK_ID" 2>"$AUTO_DIR/err" \
   && ok "the list of results says where each run was published" \
   || bad "the list of results says where each run was published" "$(tail -c 300 "$AUTO_DIR/err")"
@@ -18593,12 +18594,12 @@ auto_wait "$DOWN_ID" published
   || bad "with no connection it waits, then sends once the server is back" "$down_msg state=$(auto_field "$DOWN_ID" state) got=$(auto_got)"
 BAD_ID=20200103-000000-autobad
 : > "$AUTO_DIR/got"
-auto_answer 400 '{"error":"implausible","message":"These numbers cannot come from a Jucee run.","details":["decode"]}'
+auto_answer 400 '{"error":"implausible","message":"These numbers cannot come from a Orchard run.","details":["decode"]}'
 auto_queue "$BAD_ID"
 auto_wait "$BAD_ID" refused
 sleep 2.5
 [ "$(auto_field "$BAD_ID" state)" = refused ] && [ "$(auto_got)" = 1 ] \
-  && [ "$(auto_field "$BAD_ID" message)" = "These numbers cannot come from a Jucee run." ] \
+  && [ "$(auto_field "$BAD_ID" message)" = "These numbers cannot come from a Orchard run." ] \
   && [ "$(auto_field "$BAD_ID" code)" = 400 ] \
   && ok "a run the server refuses keeps the server's reason and is not sent again" \
   || bad "a run the server refuses keeps the server's reason and is not sent again" "state=$(auto_field "$BAD_ID" state) got=$(auto_got) $(cat "$AUTO_DIR/benchmarks/$BAD_ID.upload" 2>/dev/null)"
@@ -18610,7 +18611,7 @@ auto_wait "$ODD_ID" retry
 odd_msg=$(auto_field "$ODD_ID" message)
 auto_answer 201 '{"id":"abcdefgh36","status":"published","provenance":"official"}'
 auto_wait "$ODD_ID" published
-[ "$odd_msg" = "Community Benchmarks gave an answer Jucee didn't expect." ] \
+[ "$odd_msg" = "Community Benchmarks gave an answer Orchard didn't expect." ] \
   && [ "$(auto_field "$ODD_ID" run)" = abcdefgh36 ] \
   && ok "an answer that is not the server's own, such as a proxy's page, is tried again, not taken as a refusal" \
   || bad "an answer that is not the server's own, such as a proxy's page, is tried again, not taken as a refusal" "$odd_msg state=$(auto_field "$ODD_ID" state)"
@@ -18622,10 +18623,10 @@ auto_wait "$FORMAT_ID" retry
 format_msg=$(auto_field "$FORMAT_ID" message)
 auto_answer 201 '{"id":"abcdefgh44","status":"published","provenance":"official"}'
 auto_wait "$FORMAT_ID" published
-[ "$format_msg" = "Community Benchmarks doesn't take this Jucee's format yet." ] \
+[ "$format_msg" = "Community Benchmarks doesn't take this Orchard's format yet." ] \
   && [ "$(auto_field "$FORMAT_ID" run)" = abcdefgh44 ] \
-  && ok "a server that does not take this Jucee's format yet is tried again later, not taken as a refusal" \
-  || bad "a server that does not take this Jucee's format yet is tried again later, not taken as a refusal" "$format_msg state=$(auto_field "$FORMAT_ID" state)"
+  && ok "a server that does not take this Orchard's format yet is tried again later, not taken as a refusal" \
+  || bad "a server that does not take this Orchard's format yet is tried again later, not taken as a refusal" "$format_msg state=$(auto_field "$FORMAT_ID" state)"
 OFF_ID=20200103-000000-autooff
 : > "$AUTO_DIR/got"
 auto_answer 201 '{"id":"abcdefgh45","status":"published","provenance":"official"}'
@@ -18653,7 +18654,7 @@ print("shown" if "upload" in rows[sys.argv[1]] else "quiet")' "$OFF_ID" 2>/dev/n
 on_code=$(auto_post /engine '{"communityUpload":true}')
 on_kept=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("communityUpload"))' "$AUTO_DIR/reply" 2>/dev/null)
 auto_wait "$OFF_ID" published
-[ "$on_code" = 200 ] && [ -z "$on_kept" ] && [ "$(auto_field "$OFF_ID" state)" = published ] \
+[ "$on_code" = 200 ] && [ "$on_kept" = true ] && [ "$(auto_field "$OFF_ID" state)" = published ] \
   && [ "$(auto_got)" = 1 ] && [ ! -e "$AUTO_DIR/benchmarks/$OFF_RUN.upload" ] \
   && ok "turned back on, the waiting run is sent, and the run that finished while it was off stays on this Mac" \
   || bad "turned back on, the waiting run is sent, and the run that finished while it was off stays on this Mac" "engine=$on_code kept=$on_kept state=$(auto_field "$OFF_ID" state) got=$(auto_got)"
@@ -18668,7 +18669,7 @@ import json, sys, time
 u = json.load(open(sys.argv[1]))
 assert u["state"] == "retry" and u["code"] == 429, u
 assert u["next"] >= time.time() + 3500, u
-assert u["message"] == "Community Benchmarks asked Jucee to wait.", u
+assert u["message"] == "Community Benchmarks asked Orchard to wait.", u
 ' "$AUTO_DIR/benchmarks/$BUSY_ID.upload" 2>"$AUTO_DIR/err" && [ "$(auto_got)" = 1 ] \
   && ok "when the server asks it to wait, it waits at least that long" \
   || bad "when the server asks it to wait, it waits at least that long" "got=$(auto_got) $(tail -c 300 "$AUTO_DIR/err")"
@@ -18805,7 +18806,7 @@ rec = json.load(open(sys.argv[1]))
 rec = json.loads(json.dumps(rec).replace("ds4f-q2", "glm-5.3-flash-q4_k-attnq8")
                                    .replace("deepseek-q2.gguf", "GLM-5.3-Flash-Q4_K-AttnQ8.gguf"))
 for m in rec.get("machines") or []:
-    m.setdefault("build", {})["git"] = "jucee-supervisor-0000000"
+    m.setdefault("build", {})["git"] = "orchard-supervisor-0000000"
 rec["summary"]["id"] = "20200103-000000-autoalias"
 json.dump(rec, open(sys.argv[2], "w"))
 PY
@@ -18823,10 +18824,10 @@ stop_pid "$SUP_AUTO"
 SUP_AUTO=
 auto_queue "$FIVE_ID"
 : > "$AUTO_DIR/got"
-JUCEE_TEST_SHARE_FAST=1 FAKE_CHAT_SECONDS=0.05 FAKE_TOKENS_BY_WORDS=1 \
+ORCHARD_TEST_SHARE_FAST=1 FAKE_CHAT_SECONDS=0.05 FAKE_TOKENS_BY_WORDS=1 \
 "$BIN" --port "$AUTO_PORT" --host 127.0.0.1 --no-advertise --allow-control \
   --service "_ds4u$AUTO_PORT._tcp" --nodes-file "$AUTO_DIR/nodes.json" \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$AUTO_DIR/auto.ini" --log "$AUTO_DIR/plain.log" \
   --self "$AUTO_DIR/engine.sh" > "$AUTO_DIR/plain.out" 2>&1 &
 SUP_AUTO=$!
@@ -18849,16 +18850,16 @@ print("waiting-shown" if "upload" in rows[sys.argv[1]] else "quiet", rows[sys.ar
   && [ "$plain_list" = "quiet refused" ] \
   && [ "$(auto_field "$FIVE_ID" state)" = queued ] && [ "$(auto_got)" = 0 ] \
   && grep -q "benchmark uploads: on" "$AUTO_DIR/auto.log" \
-  && grep -q "benchmark uploads: off, this Jucee build is not signed by the Jucee team" "$AUTO_DIR/plain.log" \
-  && ok "only a release signed by the Jucee team uploads by itself: this build sends nothing, not even a run already waiting, and does not say it is trying" \
-  || bad "only a release signed by the Jucee team uploads by itself: this build sends nothing, not even a run already waiting, and does not say it is trying" "HTTP $code status=$plain_status list=$plain_list five=$(auto_field "$FIVE_ID" state) got=$(auto_got) $(grep 'benchmark uploads' "$AUTO_DIR/plain.log" "$AUTO_DIR/auto.log")"
+  && grep -q "benchmark uploads: off, this Orchard build is not signed by the Orchard team" "$AUTO_DIR/plain.log" \
+  && ok "only a release signed by the Orchard team uploads by itself: this build sends nothing, not even a run already waiting, and does not say it is trying" \
+  || bad "only a release signed by the Orchard team uploads by itself: this build sends nothing, not even a run already waiting, and does not say it is trying" "HTTP $code status=$plain_status list=$plain_list five=$(auto_field "$FIVE_ID" state) got=$(auto_got) $(grep 'benchmark uploads' "$AUTO_DIR/plain.log" "$AUTO_DIR/auto.log")"
 stop_pid "$SUP_AUTO"
 SUP_AUTO=
 : > "$AUTO_DIR/got"
-JUCEE_TEST_SHARE_AUTO=1 JUCEE_TEST_SHARE_FAST=1 \
+ORCHARD_TEST_SHARE_AUTO=1 ORCHARD_TEST_SHARE_FAST=1 \
 "$BIN" --port "$AUTO_PORT" --host 127.0.0.1 --no-advertise \
   --service "_ds4u$AUTO_PORT._tcp" --nodes-file "$AUTO_DIR/nodes.json" \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$AUTO_DIR/auto.ini" --log "$AUTO_DIR/readonly.log" \
   --self "$AUTO_DIR/engine.sh" > "$AUTO_DIR/readonly.out" 2>&1 &
 SUP_AUTO=$!
@@ -18873,17 +18874,17 @@ rows = {r["id"]: r for r in json.load(sys.stdin)["results"]}
 print("waiting-shown" if "upload" in rows[sys.argv[1]] else "quiet", rows[sys.argv[2]].get("upload", {}).get("state", ""))
 ' "$FIVE_ID" "$BAD_ID" 2>/dev/null)
 [ "$ro_list" = "quiet refused" ] && [ "$(auto_field "$FIVE_ID" state)" = queued ] && [ "$(auto_got)" = 0 ] \
-  && grep -q "benchmark uploads: off, this Jucee is read-only" "$AUTO_DIR/readonly.log" \
-  && ok "a read-only Jucee uploads nothing by itself and does not say a run is waiting" \
-  || bad "a read-only Jucee uploads nothing by itself and does not say a run is waiting" "list=$ro_list five=$(auto_field "$FIVE_ID" state) got=$(auto_got) $(grep 'benchmark uploads' "$AUTO_DIR/readonly.log")"
+  && grep -q "benchmark uploads: off, this Orchard is read-only" "$AUTO_DIR/readonly.log" \
+  && ok "a read-only Orchard uploads nothing by itself and does not say a run is waiting" \
+  || bad "a read-only Orchard uploads nothing by itself and does not say a run is waiting" "list=$ro_list five=$(auto_field "$FIVE_ID" state) got=$(auto_got) $(grep 'benchmark uploads' "$AUTO_DIR/readonly.log")"
 stop_pid "$SUP_AUTO"
 SUP_AUTO=
 : > "$AUTO_DIR/got"
 printf 'community_upload = null\n' >> "$AUTO_DIR/engine.ini"
-JUCEE_TEST_SHARE_AUTO=1 JUCEE_TEST_SHARE_FAST=1 \
+ORCHARD_TEST_SHARE_AUTO=1 ORCHARD_TEST_SHARE_FAST=1 \
 "$BIN" --port "$AUTO_PORT" --host 127.0.0.1 --no-advertise --allow-control \
   --service "_ds4u$AUTO_PORT._tcp" --nodes-file "$AUTO_DIR/nodes.json" \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$AUTO_DIR/auto.ini" --log "$AUTO_DIR/handoff.log" \
   --self "$AUTO_DIR/engine.sh" > "$AUTO_DIR/handoff.out" 2>&1 &
 SUP_AUTO=$!
@@ -18899,14 +18900,14 @@ hand_off=$(auto_get /engine | python3 -c 'import json,sys; print(json.load(sys.s
   || bad "an upload line written by hand that is not true reads as off: the Console is told off, nothing waiting is sent, and the log says why" "engine=$hand_off five=$(auto_field "$FIVE_ID" state) got=$(auto_got) $(grep 'benchmark uploads' "$AUTO_DIR/handoff.log")"
 stop_pid "$SUP_AUTO"
 SUP_AUTO=
-python3 -c 'import sys; p = sys.argv[1]; kept = [l for l in open(p) if not l.startswith("community_upload")]; open(p, "w").writelines(kept)' "$AUTO_DIR/engine.ini"
+python3 -c 'import sys; p = sys.argv[1]; kept = [l for l in open(p) if not l.startswith("community_upload")]; open(p, "w").writelines(kept + ["community_upload = true\n"])' "$AUTO_DIR/engine.ini"
 NOCAT_ID=20200103-000000-autonocat
 : > "$AUTO_DIR/got"
 auto_answer 201 '{"id":"abcdefgh41","status":"published","provenance":"official"}'
-JUCEE_TEST_SHARE_AUTO=1 JUCEE_TEST_SHARE_FAST=1 \
+ORCHARD_TEST_SHARE_AUTO=1 ORCHARD_TEST_SHARE_FAST=1 \
 "$BIN" --port "$AUTO_PORT" --host 127.0.0.1 --no-advertise --allow-control \
   --service "_ds4u$AUTO_PORT._tcp" --nodes-file "$AUTO_DIR/nodes.json" \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" --downloader "$AUTO_DIR/no-downloader.sh" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" --downloader "$AUTO_DIR/no-downloader.sh" \
   --registry "$AUTO_DIR/auto.ini" --log "$AUTO_DIR/nocat.log" \
   --self "$AUTO_DIR/engine.sh" > "$AUTO_DIR/nocat.out" 2>&1 &
 SUP_AUTO=$!
@@ -18917,7 +18918,7 @@ done
 auto_queue "$NOCAT_ID"
 auto_wait "$NOCAT_ID" retry
 [ "$(auto_field "$NOCAT_ID" state)" = retry ] && [ "$(auto_got)" = 0 ] \
-  && [ "$(auto_field "$NOCAT_ID" message)" = "Couldn't read Jucee's model catalog." ] \
+  && [ "$(auto_field "$NOCAT_ID" message)" = "Couldn't read Orchard's model catalog." ] \
   && ok "when the model catalog cannot be read, the run waits and is tried again, not skipped for good" \
   || bad "when the model catalog cannot be read, the run waits and is tried again, not skipped for good" "state=$(auto_field "$NOCAT_ID" state) got=$(auto_got) $(auto_field "$NOCAT_ID" message)"
 stop_pid "$SUP_AUTO"
@@ -18927,10 +18928,10 @@ BIG_ID=20200103-000000-autobig
 auto_answer 201 '{"id":"abcdefgh43","status":"published","provenance":"official"}'
 sed "s/deepseek-q2\.gguf/$BIG_FILE/" "$WORK/fake-downloader.sh" > "$AUTO_DIR/big-downloader.sh"
 chmod +x "$AUTO_DIR/big-downloader.sh"
-JUCEE_TEST_SHARE_AUTO=1 JUCEE_TEST_SHARE_FAST=1 \
+ORCHARD_TEST_SHARE_AUTO=1 ORCHARD_TEST_SHARE_FAST=1 \
 "$BIN" --port "$AUTO_PORT" --host 127.0.0.1 --no-advertise --allow-control \
   --service "_ds4u$AUTO_PORT._tcp" --nodes-file "$AUTO_DIR/nodes.json" \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" --downloader "$AUTO_DIR/big-downloader.sh" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" --downloader "$AUTO_DIR/big-downloader.sh" \
   --registry "$AUTO_DIR/auto.ini" --log "$AUTO_DIR/big.log" \
   --self "$AUTO_DIR/engine.sh" > "$AUTO_DIR/big.out" 2>&1 &
 SUP_AUTO=$!
@@ -18960,9 +18961,9 @@ printf 'half\n' > "$MAC_FILE.tmp.99999.7"
 printf 'not an id\n' > "$MAC_FILE"
 fresh_mac=$(shown_mac)
 [ "${#fresh_mac}" = 32 ] && [ "$fresh_mac" != "$big_mac" ] && [ "$(cat "$MAC_FILE")" = "$fresh_mac" ] \
-  && [ -z "$(ls "$HOME/.jucee" | grep 'community-mac-id\.tmp')" ] \
+  && [ -z "$(ls "$HOME/.orchard" | grep 'community-mac-id\.tmp')" ] \
   && ok "a damaged Mac id file is replaced by a new random id, so the id never comes from the hardware" \
-  || bad "a damaged Mac id file is replaced by a new random id, so the id never comes from the hardware" "shown=$fresh_mac kept=$(cat "$MAC_FILE" 2>/dev/null) $(ls "$HOME/.jucee" | grep community)"
+  || bad "a damaged Mac id file is replaced by a new random id, so the id never comes from the hardware" "shown=$fresh_mac kept=$(cat "$MAC_FILE" 2>/dev/null) $(ls "$HOME/.orchard" | grep community)"
 rm -f "$MAC_FILE"
 mkdir "$MAC_FILE"
 blocked_mac=$(shown_mac)
@@ -18971,7 +18972,7 @@ again_mac=$(shown_mac)
 [ "$blocked_mac" = none ] && [ "${#again_mac}" = 32 ] && [ "$again_mac" != "$fresh_mac" ] \
   && ok "when the Mac id cannot be read or kept the run goes without one, and a missing file gets a new id" \
   || bad "when the Mac id cannot be read or kept the run goes without one, and a missing file gets a new id" "blocked=$blocked_mac again=$again_mac"
-lock_seen=$(python3 - "$HOME/.jucee" "$AUTO_PORT" "$BIG_ID" <<'PY' 2>&1
+lock_seen=$(python3 - "$HOME/.orchard" "$AUTO_PORT" "$BIG_ID" <<'PY' 2>&1
 import fcntl, json, os, subprocess, sys, time
 home, port, run = sys.argv[1:]
 lock = open(os.path.join(home, "community-mac-id.lock"), "a")
@@ -18992,8 +18993,8 @@ print(waited, got == planted, kept == planted)
 PY
 )
 [ "$lock_seen" = "True True True" ] \
-  && ok "a Jucee repairing the Mac id waits for another one already writing it, and keeps the id that one wrote" \
-  || bad "a Jucee repairing the Mac id waits for another one already writing it, and keeps the id that one wrote" "$lock_seen"
+  && ok "a Orchard repairing the Mac id waits for another one already writing it, and keeps the id that one wrote" \
+  || bad "a Orchard repairing the Mac id waits for another one already writing it, and keeps the id that one wrote" "$lock_seen"
 stop_pid "$SUP_AUTO"
 SUP_AUTO=
 MAC_LAN=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null)
@@ -19001,7 +19002,7 @@ MAC_LAN=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/nu
 if [ -n "$MAC_LAN" ] && [ ! -e "$AUTO_DIR/cluster.key" ]; then
   "$BIN" --port "$AUTO_PORT" --host 0.0.0.0 --no-advertise --allow-control \
     --service "_ds4u$AUTO_PORT._tcp" --nodes-file "$AUTO_DIR/nodes.json" \
-    --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" --downloader "$AUTO_DIR/big-downloader.sh" \
+    --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" --downloader "$AUTO_DIR/big-downloader.sh" \
     --registry "$AUTO_DIR/auto.ini" --log "$AUTO_DIR/lan.log" \
     --self "$AUTO_DIR/engine.sh" > "$AUTO_DIR/lan.out" 2>&1 &
   SUP_AUTO=$!
@@ -19041,7 +19042,7 @@ chmod +x "$WORK/reword-engine.sh"
 printf '[flash]\nmodel = %s/models/DeepSeek-V4-Flash.gguf\nctx = 8192\n' "$WORK" > "$WORK/reword.ini"
 FAKE_REWORDED=1 FAKE_NO_STATE=1 FAKE_ANSWER="The answer is A." FAKE_DRAFTS="6,20,10" FAKE_HELPER="1200.0,11,1440.0,12,47" FAKE_HELPER_SEPARATE=1 FAKE_TOKENS_BY_WORDS=1 \
 "$BIN" --port "$REWORD_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/reword.ini" --log "$WORK/reword.log" \
   --self "$WORK/reword-engine.sh" > "$WORK/reword.out" 2>&1 &
 SUP_REWORD=$!
@@ -19100,7 +19101,7 @@ FAKE_PROMPTS_LOG="$WORK/once-prompts.jsonl" FAKE_BATCH_LOG="$WORK/once-batches.j
 FAKE_ENV_LOG="$WORK/once-env.txt" FAKE_ARGV_LOG="$WORK/once-argv.txt" FAKE_BATCH_QUIET_FILE="$WORK/once-quiet" \
 FAKE_CROWD_HOLD_FILE="$WORK/once-hold" \
 "$BIN" --port "$ONCE_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/once.ini" --log "$WORK/once.log" \
   --self "$WORK/once-engine.sh" > "$WORK/once.out" 2>&1 &
 SUP_ONCE=$!
@@ -19276,7 +19277,7 @@ QUIET_PORT=$((PORT + 213))
 printf '[flash]\nmodel = %s/models/DeepSeek-V4-Flash.gguf\nctx = 8192\n' "$WORK" > "$WORK/quiet.ini"
 FAKE_CHAT_SECONDS=120 FAKE_TERM_IGNORE=1 FAKE_TOKENS_BY_WORDS=1 \
 "$BIN" --port "$QUIET_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/quiet.ini" --log "$WORK/quiet.log" --bench-quiet 3 \
   --self "$WORK/bench-engine.sh" > "$WORK/quiet.out" 2>&1 &
 SUP_QUIET=$!
@@ -19320,7 +19321,7 @@ chmod +x "$WORK/score-engine.sh"
 printf '[flash]\nmodel = %s/models/DeepSeek-V4-Flash.gguf\nctx = 8192\n' "$WORK" > "$WORK/score.ini"
 rm -f "$WORK/score-requests.jsonl" "$WORK/score-refuse" "$WORK/score-date"
 mkdir -p "$WORK/score-app/console" "$WORK/score-app/bench/data"
-cp "$HERE/../bench/sets.tsv" "$WORK/score-app/bench/sets.tsv"
+cp "$HERE/../app/bench/sets.tsv" "$WORK/score-app/bench/sets.tsv"
 for score_field in continuation prompt; do
   printf 'witness-%s\tWitness %s score\tscore\t2\tscore-witness-%s.jsonl\tdeepseek4\t64\n' \
     "$score_field" "$score_field" "$score_field" >> "$WORK/score-app/bench/sets.tsv"
@@ -19346,10 +19347,10 @@ for field in ("continuation", "prompt"):
             f.write(json.dumps({"id": case, "prompt": "Prompt " + letter, "continuation": text,
                                 "tokenWitness": witness}) + "\n")
 PY
-for data in "$HERE"/../bench/data/*.jsonl; do
+for data in "$HERE"/../app/bench/data/*.jsonl; do
   [ "${data##*/}" = score-muse-official.jsonl ] || ln -sf "$data" "$WORK/score-app/bench/data/"
 done
-sed 's/"score_prompt_date"/"score_prompt_dat\\u0065"/' "$HERE/../bench/data/score-muse-official.jsonl" \
+sed 's/"score_prompt_date"/"score_prompt_dat\\u0065"/' "$HERE/../app/bench/data/score-muse-official.jsonl" \
   > "$WORK/score-app/bench/data/score-muse-official.jsonl"
 FAKE_PROMPTS_LOG="$WORK/score-requests.jsonl" FAKE_SCORE_REFUSE_FILE="$WORK/score-refuse" \
 FAKE_SCORE_DATE_FILE="$WORK/score-date" \
@@ -19399,7 +19400,7 @@ score_run '{"v4-official":3,"muse-official":2}' \
   && ok "a benchmark of two score sets runs to its end" \
   || bad "a benchmark of two score sets runs to its end" "$(cat "$WORK/score-reply") $(score_get /bench | head -c 300)"
 score_get "/bench/results/$SCORE_ID" > "$WORK/score-result.json"
-python3 - "$WORK/score-result.json" "$WORK/score-requests.jsonl" "$HERE/../bench/data" <<'PY' 2>"$WORK/score.err" \
+python3 - "$WORK/score-result.json" "$WORK/score-requests.jsonl" "$HERE/../app/bench/data" <<'PY' 2>"$WORK/score.err" \
   && ok "a score set keeps each case's tokens and their scores as printed" \
   || bad "a score set keeps each case's tokens and their scores as printed" "$(tail -c 400 "$WORK/score.err")"
 import json, math, os, sys
@@ -19552,15 +19553,15 @@ SUP_SCORE=
 
 echo "== the app version, from the bundle the supervisor was started from =="
 APPV_PORT=$((PORT + 83))
-APPV="$WORK/appv/Jucee.app"
+APPV="$WORK/appv/Orchard.app"
 mkdir -p "$APPV/Contents/Resources/supervisor"
-cp "$BIN" "$APPV/Contents/Resources/supervisor/jucee-supervisor"
+cp "$BIN" "$APPV/Contents/Resources/supervisor/orchard-supervisor"
 cat > "$APPV/Contents/Info.plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleIdentifier</key><string>test.jucee.appversion</string>
+  <key>CFBundleIdentifier</key><string>test.orchard.appversion</string>
   <key>CFBundleShortVersionString</key><string>1a2b3c4d5-6e7f8a9b0</string>
 </dict>
 </plist>
@@ -19573,8 +19574,8 @@ appv_body() {
   done
   curl -s --noproxy '*' "http://127.0.0.1:$APPV_PORT/supervisor"
 }
-"$APPV/Contents/Resources/supervisor/jucee-supervisor" --port "$APPV_PORT" --host 127.0.0.1 \
-  --no-peers --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+"$APPV/Contents/Resources/supervisor/orchard-supervisor" --port "$APPV_PORT" --host 127.0.0.1 \
+  --no-peers --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/appv.ini" --log "$WORK/appv.log" > "$WORK/appv.stdout" 2>&1 &
 SUP_APPV=$!
 appv_body | python3 -c '
@@ -19594,7 +19595,7 @@ assert want and n.get("productName") == want, (want, n)
   || bad "and the kind of Mac it is, as the device tree names it" "$(tail -c 300 "$WORK/appv.err")"
 stop_pid "$SUP_APPV"
 "$BIN" --port "$APPV_PORT" --host 127.0.0.1 \
-  --no-peers --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --no-peers --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/appv.ini" --log "$WORK/appv.log" > "$WORK/appv2.stdout" 2>&1 &
 SUP_APPV=$!
 appv_body | python3 -c '
@@ -19629,7 +19630,7 @@ exec python3 "$HERE/legacy_server.py" "\$@"
 EOF
 chmod +x "$WORK/current-child.sh"
 "$BIN" --port "$CUR_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/current.log" \
   --self "$WORK/current-child.sh" > "$WORK/current.out" 2>&1 &
 SUP_CUR=$!
@@ -19706,7 +19707,7 @@ exec python3 "$WORK/who-engine.py" "$HERE" "\$@"
 EOF
 chmod +x "$WORK/who-child.sh"
 "$BIN" --port "$WHO_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/who.log" \
   --self "$WORK/who-child.sh" > "$WORK/who.out" 2>&1 &
 SUP_WHO=$!
@@ -19788,12 +19789,12 @@ exec python3 "$WORK/lf-engine.py" "\$@"
 EOF
 chmod +x "$WORK/lf-child.sh"
 mkdir -p "$WORK/lf-bin"
-cp "$WORK/lf-child.sh" "$WORK/lf-bin/jucee-engine"
+cp "$WORK/lf-child.sh" "$WORK/lf-bin/orchard-engine"
 cp "$WORK/lf-child.sh" "$WORK/lf-bin/ds4"
 LF_MODE=clean "$BIN" --port "$LF_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/lf-clean.log" \
-  --self "$WORK/lf-bin/jucee-engine" > "$WORK/lf-clean.out" 2>&1 &
+  --self "$WORK/lf-bin/orchard-engine" > "$WORK/lf-clean.out" 2>&1 &
 SUP_LF=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$LF_PORT/health" && break
@@ -19818,9 +19819,9 @@ fi
 stop_pid "$SUP_LF"
 SUP_LF=
 LF_MODE=n3 "$BIN" --port "$LF_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/lf-n3.log" \
-  --self "$WORK/lf-bin/jucee-engine" > "$WORK/lf-n3.out" 2>&1 &
+  --self "$WORK/lf-bin/orchard-engine" > "$WORK/lf-n3.out" 2>&1 &
 SUP_LF=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$LF_PORT/health" && break
@@ -19853,9 +19854,9 @@ fi
 stop_pid "$SUP_LF"
 SUP_LF=
 LF_MODE=crash "$BIN" --port "$LF_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/lf-crash.log" \
-  --self "$WORK/lf-bin/jucee-engine" > "$WORK/lf-crash.out" 2>&1 &
+  --self "$WORK/lf-bin/orchard-engine" > "$WORK/lf-crash.out" 2>&1 &
 SUP_LF=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$LF_PORT/health" && break
@@ -19892,7 +19893,7 @@ printf 'whole' > "$PART_DIR/Whole.gguf"
 touch -t 202610080530 "$PART_DIR/Old-Model.gguf.part" "$PART_DIR/Built.gguf.partial"
 : > "$WORK/partials.ini"
 "$BIN" --port "$PART_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$PART_DIR" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$PART_DIR" \
   --registry "$WORK/partials.ini" --log "$WORK/partials.log" > "$WORK/partials.out" 2>&1 &
 SUP_PART=$!
 for _ in $(seq 1 50); do
@@ -19959,7 +19960,7 @@ json.dump({"h": h, "size": os.path.getsize(path)}, open(sys.argv[3], "w"))
 print(h)
 EOF
 )
-cat > "$SL_ENG/jucee-engine" <<EOF
+cat > "$SL_ENG/orchard-engine" <<EOF
 #!/usr/bin/env python3
 import json, os, sys
 a = sys.argv[1:]
@@ -19970,7 +19971,7 @@ if "--print-spans" not in a:
 # used to carry --port 0, and this engine answered it anyway, so the suite
 # passed while every real worker was sent the whole file.
 if "--port" in a and not (a[a.index("--port") + 1].isdigit() and int(a[a.index("--port") + 1]) > 0):
-    sys.stderr.write("jucee-engine: invalid value for --port: " + a[a.index("--port") + 1] + "\n")
+    sys.stderr.write("orchard-engine: invalid value for --port: " + a[a.index("--port") + 1] + "\n")
     sys.exit(2)
 t = json.load(open("$SL_ENG/spans.json"))
 lo, hi = (int(x) for x in a[a.index("--layers") + 1].split(":"))
@@ -19983,19 +19984,19 @@ r = [[0, h, "header"]] + [[h + l * L, h + (l + 1) * L, str(l)] for l in range(lo
 open("$SL_ENG/asked", "a").write(" ".join(a) + "\n")
 print(json.dumps({"spans": 1, "size": t["size"], "tensor_data": h, "map": "layers", "ranges": r}))
 EOF
-chmod +x "$SL_ENG/jucee-engine"; cp "$SL_ENG/jucee-engine" "$SL_ENG/ds4"
+chmod +x "$SL_ENG/orchard-engine"; cp "$SL_ENG/orchard-engine" "$SL_ENG/ds4"
 : > "$WORK/slice-lead.ini"; : > "$WORK/slice-work.ini"
-mkdir -p "$WORK/slice-lead-home/.jucee"
-cat > "$WORK/slice-lead-home/.jucee/nodes.json" <<EOF
+mkdir -p "$WORK/slice-lead-home/.orchard"
+cat > "$WORK/slice-lead-home/.orchard/nodes.json" <<EOF
 [{"nodeId":"slice-worker","name":"slice worker","host":"127.0.0.1","port":$SL_WORK_PORT,"model":"","seenAt":0}]
 EOF
 HOME="$WORK/slice-lead-home" "$BIN" --port "$SL_LEAD_PORT" --host 127.0.0.1 --no-advertise \
-  --service "_ds4slice$PORT._tcp" --nodes-file "$WORK/slice-lead-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$SL_LEAD" --self "$SL_ENG/jucee-engine" \
+  --service "_ds4slice$PORT._tcp" --nodes-file "$WORK/slice-lead-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$SL_LEAD" --self "$SL_ENG/orchard-engine" \
   --registry "$WORK/slice-lead.ini" --log "$WORK/slice-lead.log" > "$WORK/slice-lead.out" 2>&1 &
 SUP_SL_LEAD=$!
 "$BIN" --port "$SL_WORK_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$SL_RECV" --self "$SL_ENG/jucee-engine" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$SL_RECV" --self "$SL_ENG/orchard-engine" \
   --registry "$WORK/slice-work.ini" --log "$WORK/slice-work.log" > "$WORK/slice-work.out" 2>&1 &
 SUP_SL_WORK=$!
 for _ in $(seq 1 50); do
@@ -20199,7 +20200,7 @@ EOF
   )
   printf '[pinned]\nmodel = %s/pinned.gguf\n' "$SL_SMALL" > "$WORK/slice-small.ini"
   "$BIN" --port "$SL_SMALL_PORT" --host 127.0.0.1 --no-peers --allow-control \
-    --dashboard-dir "$HERE/../console" --models-dir "$SL_SMALL" --self "$SL_ENG/jucee-engine" \
+    --dashboard-dir "$HERE/../app/console" --models-dir "$SL_SMALL" --self "$SL_ENG/orchard-engine" \
     --registry "$WORK/slice-small.ini" --log "$WORK/slice-small.log" > "$WORK/slice-small.out" 2>&1 &
   SUP_SL_SMALL=$!
   for _ in $(seq 1 50); do
@@ -20330,7 +20331,7 @@ PL_MID_PORT=$((PORT + 232))
 PL_DIR="$WORK/pipe-slice"
 rm -rf "$PL_DIR"
 mkdir -p "$PL_DIR/hold" "$PL_DIR/store" "$PL_DIR/eng" \
-  "$PL_DIR/hold-home/.jucee" "$PL_DIR/lead-home/.jucee" "$PL_DIR/mid-home/.jucee"
+  "$PL_DIR/hold-home/.orchard" "$PL_DIR/lead-home/.orchard" "$PL_DIR/mid-home/.orchard"
 PL_STORE_DMG=
 if hdiutil create -quiet -size 400m -fs APFS -volname pipeslice "$WORK/pipe-slice.dmg" \
    && hdiutil attach -quiet -nobrowse -mountpoint "$PL_DIR/store" "$WORK/pipe-slice.dmg"; then
@@ -20354,7 +20355,7 @@ json.dump({"h": h, "size": os.path.getsize(path)}, open(sys.argv[3], "w"))
 print(h)
 EOF
 )
-cat > "$PL_DIR/eng/jucee-engine" <<EOF
+cat > "$PL_DIR/eng/orchard-engine" <<EOF
 #!/usr/bin/env python3
 import json, os, signal, sys, time
 a = sys.argv[1:]
@@ -20383,38 +20384,38 @@ L = 10 << 20
 r = [[0, h, "header"]] + [[h + l * L, h + (l + 1) * L, str(l)] for l in range(lo, hi + 1)]
 print(json.dumps({"spans": 1, "size": t["size"], "tensor_data": h, "map": "layers", "ranges": r}))
 EOF
-chmod +x "$PL_DIR/eng/jucee-engine"; cp "$PL_DIR/eng/jucee-engine" "$PL_DIR/eng/ds4"
+chmod +x "$PL_DIR/eng/orchard-engine"; cp "$PL_DIR/eng/orchard-engine" "$PL_DIR/eng/ds4"
 printf '[pipe]\nmodel = %s/hold/pipe.gguf\nctx = 4096\n' "$PL_DIR" > "$PL_DIR/hold.ini"
 printf '[pipe]\nmodel = %s/lead/pipe.gguf\nctx = 4096\n' "$PL_DIR" > "$PL_DIR/lead.ini"
 printf '[pipe]\nmodel = %s/mid/pipe.gguf\nctx = 4096\n' "$PL_DIR" > "$PL_DIR/mid.ini"
-cat > "$PL_DIR/hold-home/.jucee/nodes.json" <<EOF
+cat > "$PL_DIR/hold-home/.orchard/nodes.json" <<EOF
 [{"nodeId":"pl-lead","name":"Pipe Lead","host":"127.0.0.1","port":$PL_LEAD_PORT,"model":"","seenAt":0},
  {"nodeId":"pl-mid","name":"Pipe Mid","host":"127.0.0.1","port":$PL_MID_PORT,"model":"","seenAt":0}]
 EOF
-cat > "$PL_DIR/lead-home/.jucee/nodes.json" <<EOF
+cat > "$PL_DIR/lead-home/.orchard/nodes.json" <<EOF
 [{"nodeId":"pl-hold","name":"Pipe Hold","host":"127.0.0.1","port":$PL_HOLD_PORT,"model":"","seenAt":0},
  {"nodeId":"pl-mid","name":"Pipe Mid","host":"127.0.0.1","port":$PL_MID_PORT,"model":"","seenAt":0}]
 EOF
-cat > "$PL_DIR/mid-home/.jucee/nodes.json" <<EOF
+cat > "$PL_DIR/mid-home/.orchard/nodes.json" <<EOF
 [{"nodeId":"pl-hold","name":"Pipe Hold","host":"127.0.0.1","port":$PL_HOLD_PORT,"model":"","seenAt":0},
  {"nodeId":"pl-lead","name":"Pipe Lead","host":"127.0.0.1","port":$PL_LEAD_PORT,"model":"","seenAt":0}]
 EOF
-printf '{"nodeId":"pl-hold","name":"Pipe Hold"}\n' > "$PL_DIR/hold-home/.jucee/node.json"
-printf '{"nodeId":"pl-lead","name":"Pipe Lead"}\n' > "$PL_DIR/lead-home/.jucee/node.json"
-printf '{"nodeId":"pl-mid","name":"Pipe Mid"}\n' > "$PL_DIR/mid-home/.jucee/node.json"
+printf '{"nodeId":"pl-hold","name":"Pipe Hold"}\n' > "$PL_DIR/hold-home/.orchard/node.json"
+printf '{"nodeId":"pl-lead","name":"Pipe Lead"}\n' > "$PL_DIR/lead-home/.orchard/node.json"
+printf '{"nodeId":"pl-mid","name":"Pipe Mid"}\n' > "$PL_DIR/mid-home/.orchard/node.json"
 HOME="$PL_DIR/hold-home" "$BIN" --port "$PL_HOLD_PORT" --host 127.0.0.1 --no-advertise \
-  --service "_ds4pl$PORT._tcp" --nodes-file "$PL_DIR/hold-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$PL_DIR/hold" --self "$PL_DIR/eng/jucee-engine" \
+  --service "_ds4pl$PORT._tcp" --nodes-file "$PL_DIR/hold-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$PL_DIR/hold" --self "$PL_DIR/eng/orchard-engine" \
   --registry "$PL_DIR/hold.ini" --log "$PL_DIR/hold.log" > "$PL_DIR/hold.out" 2>&1 &
 SUP_PL_HOLD=$!
 HOME="$PL_DIR/lead-home" "$BIN" --port "$PL_LEAD_PORT" --host 127.0.0.1 --no-advertise \
-  --service "_ds4pl$PORT._tcp" --nodes-file "$PL_DIR/lead-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$PL_DIR/lead" --self "$PL_DIR/eng/jucee-engine" \
+  --service "_ds4pl$PORT._tcp" --nodes-file "$PL_DIR/lead-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$PL_DIR/lead" --self "$PL_DIR/eng/orchard-engine" \
   --registry "$PL_DIR/lead.ini" --log "$PL_DIR/lead.log" > "$PL_DIR/lead.out" 2>&1 &
 SUP_PL_LEAD=$!
 HOME="$PL_DIR/mid-home" "$BIN" --port "$PL_MID_PORT" --host 127.0.0.1 --no-advertise \
-  --service "_ds4pl$PORT._tcp" --nodes-file "$PL_DIR/mid-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$PL_DIR/mid" --self "$PL_DIR/eng/jucee-engine" \
+  --service "_ds4pl$PORT._tcp" --nodes-file "$PL_DIR/mid-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$PL_DIR/mid" --self "$PL_DIR/eng/orchard-engine" \
   --registry "$PL_DIR/mid.ini" --log "$PL_DIR/mid.log" > "$PL_DIR/mid.out" 2>&1 &
 SUP_PL_MID=$!
 for _ in $(seq 1 60); do
@@ -20896,17 +20897,17 @@ exec python3 "$HERE/fake_model_server.py" "\$@"
 EOF
 chmod +x "$WORK/sr-leader-engine.sh" "$WORK/sr-worker-engine.sh"
 "$BIN" --port "$SR_LEADER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/sr-l/models.ini" --log "$WORK/sr-leader.log" \
   --self "$WORK/sr-leader-engine.sh" > "$WORK/sr-leader.out" 2>&1 &
 SUP_SR_L=$!
 "$BIN" --port "$SR_WORKER_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/sr-w/models.ini" --log "$WORK/sr-worker.log" \
   --self "$WORK/sr-worker-engine.sh" > "$WORK/sr-worker.out" 2>&1 &
 SUP_SR_W=$!
 "$BIN" --port "$SR_WORKER2_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" \
   --registry "$WORK/sr-w2/models.ini" --log "$WORK/sr-worker2.log" \
   --self "$WORK/sr-worker-engine.sh" > "$WORK/sr-worker2.out" 2>&1 &
 SUP_SR_W2=$!
@@ -21343,11 +21344,11 @@ mkdir -p "$WORK/ck-a" "$WORK/ck-b"
 ck_key=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
 printf '%s\n' "$ck_key" > "$WORK/ck-a/cluster.key"; printf '%s\n' "$ck_key" > "$WORK/ck-b/cluster.key"
 : > "$WORK/ck-a/models.ini"; : > "$WORK/ck-b/models.ini"
-"$BIN" --port "$CK_A" --host 0.0.0.0 --no-peers --allow-control --dashboard-dir "$HERE/../console" \
+"$BIN" --port "$CK_A" --host 0.0.0.0 --no-peers --allow-control --dashboard-dir "$HERE/../app/console" \
   --models-dir "$WORK/models" --registry "$WORK/ck-a/models.ini" --log "$WORK/ck-a.log" \
   --self "$WORK/child.sh" > "$WORK/ck-a.out" 2>&1 &
 SUP_CK_A=$!
-"$BIN" --port "$CK_B" --host 127.0.0.1 --no-peers --allow-control --dashboard-dir "$HERE/../console" \
+"$BIN" --port "$CK_B" --host 127.0.0.1 --no-peers --allow-control --dashboard-dir "$HERE/../app/console" \
   --models-dir "$WORK/models" --registry "$WORK/ck-b/models.ini" --log "$WORK/ck-b.log" \
   --self "$WORK/child.sh" > "$WORK/ck-b.out" 2>&1 &
 SUP_CK_B=$!
@@ -21371,7 +21372,7 @@ PY
   fi
   printf '%s' "$sig" > "$WORK/ck-sig"
   curl -s --noproxy '*' -o "$WORK/ck-out" -w '%{http_code}' -X "$1" -H 'Content-Type: application/json' \
-    ${sig:+-H "X-Jucee-Signature: $sig"} --data-binary "$3" "http://$ck_ip:$CK_A$2"
+    ${sig:+-H "X-Orchard-Signature: $sig"} --data-binary "$3" "http://$ck_ip:$CK_A$2"
 }
 body='{"model":"/nonexistent.gguf"}'
 code=$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
@@ -21386,14 +21387,14 @@ code=$(ck_write POST /models "$body")
 [ "$code" != "401" ] && ok "and one signed with the cluster's key goes through" \
                      || bad "and one signed with the cluster's key goes through" "HTTP $code $(head -c 160 "$WORK/ck-out")"
 ck_again=$(curl -s --noproxy '*' -o "$WORK/ck-out" -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
-  -H "X-Jucee-Signature: $(cat "$WORK/ck-sig")" --data-binary "$body" "http://$ck_ip:$CK_A/models")
+  -H "X-Orchard-Signature: $(cat "$WORK/ck-sig")" --data-binary "$body" "http://$ck_ip:$CK_A/models")
 [ "$ck_again" = "401" ] && grep -q 'already used' "$WORK/ck-out" \
   && ok "and the same signature sent again is refused" \
   || bad "and the same signature sent again is refused" "HTTP $ck_again $(head -c 160 "$WORK/ck-out")"
 code=$(ck_write POST /models '{"model":"/other.gguf"}' "$ck_key" "")
 sig_other=$(cat "$WORK/ck-sig")
 ck_body=$(curl -s --noproxy '*' -o "$WORK/ck-out" -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
-  -H "X-Jucee-Signature: $sig_other" --data-binary "$body" "http://$ck_ip:$CK_A/models")
+  -H "X-Orchard-Signature: $sig_other" --data-binary "$body" "http://$ck_ip:$CK_A/models")
 [ "$ck_body" = "401" ] && grep -q "not the cluster's key" "$WORK/ck-out" \
   && ok "and a signature made for another body is refused" \
   || bad "and a signature made for another body is refused" "HTTP $ck_body $(head -c 160 "$WORK/ck-out")"
@@ -21405,7 +21406,7 @@ code=$(ck_write POST /models "$body" "$ck_key" "$(( $(date +%s) - 300 ))")
 [ "$code" = "401" ] && grep -q 'clocks differ' "$WORK/ck-out" \
   && ok "and one signed five minutes ago is refused, the clocks named" \
   || bad "and one signed five minutes ago is refused, the clocks named" "HTTP $code $(head -c 160 "$WORK/ck-out")"
-ck_api=$(python3 -c 'import hmac, hashlib, sys; print(hmac.new(bytes.fromhex(sys.argv[1]), b"jucee api key v1\napi", hashlib.sha256).hexdigest())' "$ck_key")
+ck_api=$(python3 -c 'import hmac, hashlib, sys; print(hmac.new(bytes.fromhex(sys.argv[1]), b"orchard api key v1\napi", hashlib.sha256).hexdigest())' "$ck_key")
 ck_short=$(python3 -c '
 import sys
 b = bytes.fromhex(sys.argv[1])[:10]; n = int.from_bytes(b, "big"); a = "0123456789abcdefghjkmnpqrstvwxyz"
@@ -21435,12 +21436,12 @@ code=$(curl -s --noproxy '*' -o "$WORK/ck-out" -w '%{http_code}' -X POST -H 'Con
   || bad "a login with another key is refused, in a sentence" "HTTP $code $(head -c 160 "$WORK/ck-out")"
 curl -s --noproxy '*' -D "$WORK/ck-head" -o /dev/null -X POST -H 'Content-Type: application/json' \
   -d '{"key":"'"$ck_api"'","remember":true}' "http://$ck_ip:$CK_A/login"
-ck_cookie=$(grep -i '^Set-Cookie: jucee_session=' "$WORK/ck-head" | sed -E 's/^[Ss]et-[Cc]ookie: (jucee_session=[^;]*);.*/\1/' | tr -d '\r')
-grep -qi '^Set-Cookie: jucee_session=.*HttpOnly; SameSite=Strict; Max-Age=2592000' "$WORK/ck-head" \
+ck_cookie=$(grep -i '^Set-Cookie: orchard_session=' "$WORK/ck-head" | sed -E 's/^[Ss]et-[Cc]ookie: (orchard_session=[^;]*);.*/\1/' | tr -d '\r')
+grep -qi '^Set-Cookie: orchard_session=.*HttpOnly; SameSite=Strict; Max-Age=2592000' "$WORK/ck-head" \
   && ok "the right key logs a browser in for 30 days when it asks to be remembered" \
   || bad "the right key logs a browser in for 30 days when it asks to be remembered" "$(cat "$WORK/ck-head" | tr -d '\r' | head -6)"
 code=$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -H "Cookie: $ck_cookie" "http://$ck_ip:$CK_A/supervisor")
-code2=$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -H "Cookie: jucee_session=1999999999.$(printf '0%.0s' $(seq 64))" "http://$ck_ip:$CK_A/supervisor")
+code2=$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -H "Cookie: orchard_session=1999999999.$(printf '0%.0s' $(seq 64))" "http://$ck_ip:$CK_A/supervisor")
 [ "$code" = "200" ] && [ "$code2" = "401" ] && ok "and its cookie opens the reads, where a made-up one does not" \
   || bad "and its cookie opens the reads, where a made-up one does not" "cookie HTTP $code, made-up HTTP $code2"
 code=$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -H "Cookie: $ck_cookie" "http://$ck_ip:$CK_A/cluster/apikey")
@@ -21461,7 +21462,7 @@ code3=$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -X POST -H 'Content
 ck_link=$(curl -s --noproxy '*' "http://127.0.0.1:$CK_B/cluster/login-link" | python3 -c 'import json,sys; print(json.load(sys.stdin)["link"])')
 curl -s --noproxy '*' -D "$WORK/ck-head" -o /dev/null -X POST -H 'Content-Type: application/json' \
   -d '{"link":"'"$ck_link"'"}' "http://$ck_ip:$CK_A/login"
-grep -qi '^Set-Cookie: jucee_session=' "$WORK/ck-head" \
+grep -qi '^Set-Cookie: orchard_session=' "$WORK/ck-head" \
   && ok "a login link another machine of the cluster made logs a browser in, with nothing typed" \
   || bad "a login link another machine of the cluster made logs a browser in, with nothing typed" "$(head -3 "$WORK/ck-head" | tr -d '\r')"
 ck_get_sig=$(python3 - "$ck_key" <<'PY2'
@@ -21471,7 +21472,7 @@ msg = f"v1\nGET\n/supervisor\n{t}\n{nonce}\n{hashlib.sha256(b'').hexdigest()}"
 print(f"v1 {t} {nonce} {hmac.new(bytes.fromhex(sys.argv[1]), msg.encode(), hashlib.sha256).hexdigest()}")
 PY2
 )
-code=$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -H "X-Jucee-Signature: $ck_get_sig" "http://$ck_ip:$CK_A/supervisor")
+code=$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -H "X-Orchard-Signature: $ck_get_sig" "http://$ck_ip:$CK_A/supervisor")
 [ "$code" = "200" ] && ok "and another machine of the cluster reads with its signature" \
   || bad "and another machine of the cluster reads with its signature" "HTTP $code"
 code=$(curl -s --noproxy '*' -o "$WORK/ck-out" -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
@@ -21524,9 +21525,9 @@ ck_seal() {
 import hashlib, hmac, json, secrets, sys
 epoch, key, ck = sys.argv[1], sys.argv[2].encode(), bytes.fromhex(sys.argv[3])
 nonce = secrets.token_bytes(16)
-pad = b"".join(hmac.new(ck, b"jucee-api-seal" + nonce + bytes([i]), hashlib.sha256).digest() for i in range(4))
+pad = b"".join(hmac.new(ck, b"orchard-api-seal" + nonce + bytes([i]), hashlib.sha256).digest() for i in range(4))
 ct = bytes(a ^ b for a, b in zip(key, pad))
-mac = hmac.new(ck, b"jucee-api-mac" + nonce + epoch.encode() + ct, hashlib.sha256).hexdigest()
+mac = hmac.new(ck, b"orchard-api-mac" + nonce + epoch.encode() + ct, hashlib.sha256).hexdigest()
 print(json.dumps({"epoch": int(epoch), "nonce": nonce.hex(), "ct": ct.hex(), "mac": mac}, separators=(",", ":")))
 PY
 }
@@ -21558,7 +21559,7 @@ fp_ip=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null
 if [ -z "$fp_ip" ]; then
   echo "  (no LAN address on en0 or en1: foreign peer checks skipped)"
 else
-mkdir -p "$WORK/fp-a" "$WORK/fp-b" "$WORK/fp-a-home/.jucee" "$WORK/fp-b-home/.jucee"
+mkdir -p "$WORK/fp-a" "$WORK/fp-b" "$WORK/fp-a-home/.orchard" "$WORK/fp-b-home/.orchard"
 fp_key=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
 printf '%s\n' "$fp_key" > "$WORK/fp-a/cluster.key"
 : > "$WORK/fp-a/models.ini"; : > "$WORK/fp-b/models.ini"
@@ -21576,12 +21577,12 @@ cat > "$WORK/fp-b/nodes.json" <<EOF
 EOF
 HOME="$WORK/fp-a-home" "$BIN" --port "$FP_A" --host 0.0.0.0 --allow-control --no-advertise \
   --service "_ds4fpa$FP_A._tcp" --nodes-file "$WORK/fp-a/nodes.json" \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" --registry "$WORK/fp-a/models.ini" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" --registry "$WORK/fp-a/models.ini" \
   --log "$WORK/fp-a.log" --self "$WORK/child.sh" > "$WORK/fp-a.out" 2>&1 &
 SUP_FP_A=$!
 HOME="$WORK/fp-b-home" "$BIN" --port "$FP_B" --host 127.0.0.1 --allow-control --no-advertise \
   --service "_ds4fpb$FP_B._tcp" --nodes-file "$WORK/fp-b/nodes.json" \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" --registry "$WORK/fp-b/models.ini" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" --registry "$WORK/fp-b/models.ini" \
   --log "$WORK/fp-b.log" --self "$WORK/child.sh" > "$WORK/fp-b.out" 2>&1 &
 SUP_FP_B=$!
 for _ in $(seq 1 50); do
@@ -21624,7 +21625,7 @@ fp_b_sup=$(curl -s --noproxy '*' "http://127.0.0.1:$FP_B/supervisor")
   || bad "probing a keyed peer with an unroutable foreign-subnet secondary IP does not set localNetworkBlocked" \
          "$(printf '%s' "$fp_b_sup" | head -c 240)"
 FP_C=$((PORT + 122))
-mkdir -p "$WORK/fp-c" "$WORK/fp-c-home/.jucee"
+mkdir -p "$WORK/fp-c" "$WORK/fp-c-home/.orchard"
 : > "$WORK/fp-c/models.ini"
 cat > "$WORK/fp-c/nodes.json" <<EOF
 [
@@ -21636,7 +21637,7 @@ cat > "$WORK/fp-c/nodes.json" <<EOF
 EOF
 HOME="$WORK/fp-c-home" "$BIN" --port "$FP_C" --host 127.0.0.1 --allow-control --no-advertise \
   --service "_ds4fpc$FP_C._tcp" --nodes-file "$WORK/fp-c/nodes.json" \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" --registry "$WORK/fp-c/models.ini" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" --registry "$WORK/fp-c/models.ini" \
   --log "$WORK/fp-c.log" --self "$WORK/child.sh" > "$WORK/fp-c.out" 2>&1 &
 SUP_FP_C=$!
 fp_c_flashed=""
@@ -21667,14 +21668,14 @@ echo "== macOS Firewall detection for multi-Mac peers =="
 FW_A=$((PORT + 124))
 FW_PEER=$((PORT + 125))
 FW_DIR="$WORK/fw"
-mkdir -p "$FW_DIR/bin" "$FW_DIR/a" "$FW_DIR/p" "$FW_DIR/a-home/.jucee" "$FW_DIR/p-home/.jucee"
-cp "$BIN" "$FW_DIR/bin/jucee-supervisor"
-cat > "$FW_DIR/bin/jucee-engine" <<'EOF'
+mkdir -p "$FW_DIR/bin" "$FW_DIR/a" "$FW_DIR/p" "$FW_DIR/a-home/.orchard" "$FW_DIR/p-home/.orchard"
+cp "$BIN" "$FW_DIR/bin/orchard-supervisor"
+cat > "$FW_DIR/bin/orchard-engine" <<'EOF'
 #!/bin/sh
 exit 0
 EOF
-chmod +x "$FW_DIR/bin/jucee-supervisor" "$FW_DIR/bin/jucee-engine"
-FW_REAL_ENGINE=$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$FW_DIR/bin/jucee-engine")
+chmod +x "$FW_DIR/bin/orchard-supervisor" "$FW_DIR/bin/orchard-engine"
+FW_REAL_ENGINE=$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$FW_DIR/bin/orchard-engine")
 cat > "$FW_DIR/fake-fw.sh" <<'EOF'
 #!/bin/sh
 if [ "${FW_HANG:-0}" = "1" ]; then
@@ -21719,9 +21720,9 @@ cat > "$FW_DIR/a/nodes-offline.json" <<EOF
 EOF
 printf '[]\n' > "$FW_DIR/a/nodes-empty.json"
 printf 'Automatically allow downloaded signed software DISABLED.\n' > "$FW_DIR/signed"
-HOME="$FW_DIR/p-home" "$FW_DIR/bin/jucee-supervisor" --port "$FW_PEER" --host 127.0.0.1 \
+HOME="$FW_DIR/p-home" "$FW_DIR/bin/orchard-supervisor" --port "$FW_PEER" --host 127.0.0.1 \
   --allow-control --no-advertise --service "_ds4fwp$FW_PEER._tcp" \
-  --nodes-file "$FW_DIR/p/nodes.json" --dashboard-dir "$HERE/../console" \
+  --nodes-file "$FW_DIR/p/nodes.json" --dashboard-dir "$HERE/../app/console" \
   --models-dir "$WORK/models" --registry "$FW_DIR/p/models.ini" \
   --log "$FW_DIR/p.log" > "$FW_DIR/p.out" 2>&1 &
 SUP_FW_PEER=$!
@@ -21740,10 +21741,10 @@ fw_run_case() {
   HOME="$FW_DIR/a-home" FW_CALLS="$FW_DIR/calls" FW_DONE="$FW_DIR/done" \
     FW_STATE_FILE="$FW_DIR/state" FW_APPS_FILE="$FW_DIR/apps" \
     FW_SIGNED_FILE="$FW_DIR/signed" FW_EXPECT_ARGS="$fw_expect_args" FW_HANG="$fw_hang" \
-    JUCEE_TEST_FIREWALL_CMD="$FW_DIR/fake-fw.sh" \
-    "$FW_DIR/bin/jucee-supervisor" --port "$FW_A" --host 127.0.0.1 \
+    ORCHARD_TEST_FIREWALL_CMD="$FW_DIR/fake-fw.sh" \
+    "$FW_DIR/bin/orchard-supervisor" --port "$FW_A" --host 127.0.0.1 \
     --allow-control --no-advertise --service "_ds4fwa$FW_A._tcp" \
-    --nodes-file "$fw_nodes" --dashboard-dir "$HERE/../console" \
+    --nodes-file "$fw_nodes" --dashboard-dir "$HERE/../app/console" \
     --models-dir "$WORK/models" --registry "$FW_DIR/a/models.ini" \
     --log "$FW_DIR/a.log" > "$FW_DIR/a.out" 2>&1 &
   SUP_FW_A=$!
@@ -21816,7 +21817,7 @@ fw_run_case "firewall enabled and unlisted with member peer sets firewallBlocked
   "$FW_DIR/a/nodes-peer.json" blocked signed
 
 printf 'Automatically allow downloaded signed software ENABLED.\n' > "$FW_DIR/signed"
-fw_run_case "firewall allowsigned enabled still blocks unlisted unsigned jucee-engine" \
+fw_run_case "firewall allowsigned enabled still blocks unlisted unsigned orchard-engine" \
   "$FW_DIR/a/nodes-peer.json" blocked signed
 printf 'Automatically allow downloaded signed software DISABLED.\n' > "$FW_DIR/signed"
 
@@ -21828,12 +21829,12 @@ printf 'Total number of apps = 2 \n1 : %s \n             (Allow incoming connect
 fw_run_case "firewall duplicate entry with later block overrides earlier allow" \
   "$FW_DIR/a/nodes-peer.json" blocked apps
 
-printf 'Total number of apps = 1 \n1 : /opt/other/jucee-engine \n             (Allow incoming connections)\n' > "$FW_DIR/apps"
-fw_run_case "firewall enabled with only a different jucee-engine path allowed sets firewallBlocked" \
+printf 'Total number of apps = 1 \n1 : /opt/other/orchard-engine \n             (Allow incoming connections)\n' > "$FW_DIR/apps"
+fw_run_case "firewall enabled with only a different orchard-engine path allowed sets firewallBlocked" \
   "$FW_DIR/a/nodes-peer.json" blocked signed
 
 printf 'Total number of apps = 1 \n1 : %s \n             (Allow incoming connections)\n' "$FW_REAL_ENGINE" > "$FW_DIR/apps"
-fw_run_case "firewall enabled with exact jucee-engine path allowed leaves firewallBlocked absent" \
+fw_run_case "firewall enabled with exact orchard-engine path allowed leaves firewallBlocked absent" \
   "$FW_DIR/a/nodes-peer.json" clear apps
 
 python3 - "$FW_REAL_ENGINE" "$FW_DIR/apps" "Allow" <<'PY'
@@ -21878,10 +21879,10 @@ WZ=$((PORT + 112))
 WZ_HOME="$WORK/wz-home"; WZ_REMOTE="$WORK/wz-remote"; WZ_BIN="$WORK/wz-bin"
 mkdir -p "$WZ_HOME" "$WZ_REMOTE/home" "$WZ_REMOTE/Applications" "$WZ_BIN" "$WORK/wz-reg"
 : > "$WORK/wz-reg/models.ini"
-if [ ! -f "$WORK/share/Jucee.app.zip" ]; then
-  mkdir -p "$WORK/share" "$WORK/fake/Jucee.app/Contents"
-  printf 'a plist\n' > "$WORK/fake/Jucee.app/Contents/Info.plist"
-  ( cd "$WORK/fake" && /usr/bin/ditto -c -k --keepParent Jucee.app "$WORK/share/Jucee.app.zip" )
+if [ ! -f "$WORK/share/Orchard.app.zip" ]; then
+  mkdir -p "$WORK/share" "$WORK/fake/Orchard.app/Contents"
+  printf 'a plist\n' > "$WORK/fake/Orchard.app/Contents/Info.plist"
+  ( cd "$WORK/fake" && /usr/bin/ditto -c -k --keepParent Orchard.app "$WORK/share/Orchard.app.zip" )
 fi
 cat > "$WZ_BIN/ssh-keyscan" <<EOF
 #!/bin/sh
@@ -21902,7 +21903,7 @@ case " \$* " in *" -O exit "*) exit 0 ;; esac
 case " \$* " in *" BatchMode=yes "*) [ -f "$WORK/wz-has-key" ] || { echo "Permission denied (publickey)." >&2; exit 255; } ;; esac
 [ -f "$WORK/wz-slow" ] && sleep 2
 if [ "\${SSH_ASKPASS_REQUIRE:-}" = force ]; then
-  printf '%s\n' "\$JUCEE_ASKPASS_TOKEN" > "$WORK/wz-token"
+  printf '%s\n' "\$ORCHARD_ASKPASS_TOKEN" > "$WORK/wz-token"
   pw=\$("\$SSH_ASKPASS" "tester@127.0.0.1's password: ") || { echo "Permission denied (password)." >&2; exit 255; }
   [ "\$pw" = 's3cret pass' ] || { echo "Permission denied (password)." >&2; exit 255; }
 fi
@@ -21914,7 +21915,7 @@ cat > "$WZ_BIN/scp" <<EOF
 printf '%s\n' "scp \$*" >> "$WORK/wz-argv.log"
 n=0; for a in "\$@"; do n=\$((n+1)); done
 i=0; for a in "\$@"; do i=\$((i+1)); [ \$i -eq \$((n-1)) ] && src="\$a"; [ \$i -eq \$n ] && dst="\$a"; done
-mkdir -p "$WZ_REMOTE/home/.jucee/updates"
+mkdir -p "$WZ_REMOTE/home/.orchard/updates"
 cp "\$src" "$WZ_REMOTE/home/\${dst#*:}"
 EOF
 cat > "$WZ_BIN/sudo" <<EOF
@@ -21934,8 +21935,8 @@ printf '    device          \t   node GUID\n    ------          \t--------------
 EOF
 chmod +x "$WZ_BIN"/*
 PATH="$WZ_BIN:$PATH" HOME="$WZ_HOME" "$BIN" --port "$WZ" --host 0.0.0.0 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" --registry "$WORK/wz-reg/models.ini" \
-  --log "$WORK/wz.log" --self "$WORK/child.sh" --app-bundle "$WORK/share/Jucee.app.zip" > "$WORK/wz.out" 2>&1 &
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" --registry "$WORK/wz-reg/models.ini" \
+  --log "$WORK/wz.log" --self "$WORK/child.sh" --app-bundle "$WORK/share/Orchard.app.zip" > "$WORK/wz.out" 2>&1 &
 SUP_WZ=$!
 for _ in $(seq 1 50); do curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$WZ/health" && break; sleep 0.1; done
 wz_key=$(curl -s --noproxy '*' "http://127.0.0.1:$WZ/cluster/hostkey?host=127.0.0.1")
@@ -21967,23 +21968,23 @@ for _ in $(seq 1 120); do
   sleep 0.25
 done
 wz_local=$(head -c 64 "$WORK/wz-reg/cluster.key" 2>/dev/null)
-wz_remote=$(head -c 64 "$WZ_REMOTE/home/.jucee/cluster.key" 2>/dev/null)
-wz_mode=$(stat -f '%Lp' "$WZ_REMOTE/home/.jucee/cluster.key" 2>/dev/null)
-printf '%s' "$wz_state" | grep -q '"ok":true' && [ -d "$WZ_REMOTE/Applications/Jucee.app" ] \
+wz_remote=$(head -c 64 "$WZ_REMOTE/home/.orchard/cluster.key" 2>/dev/null)
+wz_mode=$(stat -f '%Lp' "$WZ_REMOTE/home/.orchard/cluster.key" 2>/dev/null)
+printf '%s' "$wz_state" | grep -q '"ok":true' && [ -d "$WZ_REMOTE/Applications/Orchard.app" ] \
   && [ -f "$WZ_REMOTE/opened" ] && [ ! -e "$WORK/wz-reg/cluster.key" ] \
-  && [ ! -e "$WZ_REMOTE/home/.jucee/cluster.key" ] \
+  && [ ! -e "$WZ_REMOTE/home/.orchard/cluster.key" ] \
   && ! grep -q 'generated cluster key' "$WORK/wz.log" \
-  && grep -q 'open -g -a /Applications/Jucee.app --args --background --start-at-login' "$WORK/wz-argv.log" \
+  && grep -q 'open -g -a /Applications/Orchard.app --args --background --start-at-login' "$WORK/wz-argv.log" \
   && ok "an add to an unkeyed cluster installs this machine's build and starts it without inventing a cluster key" \
   || bad "an add to an unkeyed cluster installs this machine's build and starts it without inventing a cluster key" \
          "$wz_state / local ${#wz_local} remote ${#wz_remote} mode $wz_mode / $(ls "$WZ_REMOTE/Applications" "$WZ_REMOTE" 2>&1 | tr '\n' ' ')"
 printf '%s' "$wz_state" | grep -q '"steps":\["contact","copy","install","key","thunderbolt","start"\]' \
-  && ok "an add to a Mac without Jucee says its steps: the copy and the install among them" \
-  || bad "an add to a Mac without Jucee says its steps: the copy and the install among them" "$wz_state"
-grep -q 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFAKE' "$WZ_HOME/.jucee/known_hosts" 2>/dev/null \
+  && ok "an add to a Mac without Orchard says its steps: the copy and the install among them" \
+  || bad "an add to a Mac without Orchard says its steps: the copy and the install among them" "$wz_state"
+grep -q 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFAKE' "$WZ_HOME/.orchard/known_hosts" 2>/dev/null \
   && grep -q 'StrictHostKeyChecking=yes' "$WORK/wz-argv.log" \
   && ok "and the host key shown is the one pinned and checked strictly" \
-  || bad "and the host key shown is the one pinned and checked strictly" "$(cat "$WZ_HOME/.jucee/known_hosts" 2>/dev/null)"
+  || bad "and the host key shown is the one pinned and checked strictly" "$(cat "$WZ_HOME/.orchard/known_hosts" 2>/dev/null)"
 [ ! -e "$WORK/wz-reg/cluster.key" ] \
   && ! grep -q 's3cret' "$WORK/wz-argv.log" "$WORK/wz.log" "$WORK/wz.out" 2>/dev/null \
   && ok "and the password crosses no command line or log; the unkeyed add has no key to cross" \
@@ -21992,7 +21993,7 @@ code=$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -X POST -H 'Content-
   -d '{"token":"'"$(cat "$WORK/wz-token" 2>/dev/null)"'"}' "http://127.0.0.1:$WZ/cluster/askpass")
 [ "$code" = "403" ] && ok "and the password's one-time token is refused the second time" \
                     || bad "and the password's one-time token is refused the second time" "HTTP $code"
-grep -q "^sudo -S -p  /bin/bash .*jucee-thunderbolt-setup.sh --install /Library/Application Support/Jucee" "$WORK/wz-argv.log" \
+grep -q "^sudo -S -p  /bin/bash .*orchard-thunderbolt-setup.sh --install /Library/Application Support/Orchard" "$WORK/wz-argv.log" \
   && [ "$(cat "$WORK/wz-sudo-pw" 2>/dev/null)" = given ] \
   && ok "the Thunderbolt setup runs there as root through bash, into the app's own folder, the password on sudo's input" \
   || bad "the Thunderbolt setup runs there as root through bash, into the app's own folder, the password on sudo's input" \
@@ -22012,8 +22013,8 @@ wz_kl=$(curl -s --noproxy '*' "http://127.0.0.1:$WZ/cluster/hostkey?host=127.0.0
 printf '%s' "$wz_kl" | grep -q '"keyLogin":true,"passwordNeeded":true' && printf '%s' "$wz_kl" | grep -q "\"user\":\"$(id -un)\"" \
   && ok "a Mac this one signs in to with its key says so, and still wants the password for Thunderbolt not yet set up" \
   || bad "a Mac this one signs in to with its key says so, and still wants the password for Thunderbolt not yet set up" "$wz_kl"
-wz_tb="$WZ_REMOTE/Applications/Jucee.app/Contents/Resources/installer"
-mkdir -p "$wz_tb" && printf 'exit 0\n' > "$wz_tb/jucee-thunderbolt-setup.sh"
+wz_tb="$WZ_REMOTE/Applications/Orchard.app/Contents/Resources/installer"
+mkdir -p "$wz_tb" && printf 'exit 0\n' > "$wz_tb/orchard-thunderbolt-setup.sh"
 wz_kl=$(curl -s --noproxy '*' "http://127.0.0.1:$WZ/cluster/hostkey?host=127.0.0.1")
 printf '%s' "$wz_kl" | grep -q '"keyLogin":true,"passwordNeeded":false' \
   && ok "and with its Thunderbolt set up there, nothing is typed at all" \
@@ -22029,21 +22030,21 @@ for _ in $(seq 1 80); do
   sleep 0.25
 done
 printf '%s' "$wz_state" | grep -q '"ok":true' \
-  && grep -q "^sudo -S -p  /bin/bash .*jucee-thunderbolt-setup.sh --firewall" "$WORK/wz-argv.log" \
+  && grep -q "^sudo -S -p  /bin/bash .*orchard-thunderbolt-setup.sh --firewall" "$WORK/wz-argv.log" \
   && [ "$(cat "$WORK/wz-sudo-pw" 2>/dev/null)" = given ] \
-  && ok "and when Thunderbolt is already set up, the wizard still allows Jucee in Firewall" \
-  || bad "and when Thunderbolt is already set up, the wizard still allows Jucee in Firewall" \
+  && ok "and when Thunderbolt is already set up, the wizard still allows Orchard in Firewall" \
+  || bad "and when Thunderbolt is already set up, the wizard still allows Orchard in Firewall" \
          "$wz_state / $(grep '^sudo' "$WORK/wz-argv.log") / $(cat "$WORK/wz-sudo-pw" 2>/dev/null)"
 wz_secure=$(head -c 64 "$WORK/wz-reg/cluster.key" 2>/dev/null)
-[ ${#wz_secure} = 64 ] && [ "$(head -c 64 "$WZ_REMOTE/home/.jucee/cluster.key")" = "$wz_secure" ] \
+[ ${#wz_secure} = 64 ] && [ "$(head -c 64 "$WZ_REMOTE/home/.orchard/cluster.key")" = "$wz_secure" ] \
   && grep -q 'generated cluster key' "$WORK/wz.log" \
-  && ok "a Secure add to a Mac already running Jucee makes and shares this cluster's first key" \
-  || bad "a Secure add to a Mac already running Jucee makes and shares this cluster's first key" \
+  && ok "a Secure add to a Mac already running Orchard makes and shares this cluster's first key" \
+  || bad "a Secure add to a Mac already running Orchard makes and shares this cluster's first key" \
          "local ${#wz_secure} remote ${#wz_remote} $(grep 'generated cluster key' "$WORK/wz.log" | tail -1)"
-rm -f "$WORK/wz-has-key" "$wz_tb/jucee-thunderbolt-setup.sh"
-python3 -c 'import secrets; print(secrets.token_hex(32))' > "$WZ_REMOTE/home/.jucee/cluster.key"
+rm -f "$WORK/wz-has-key" "$wz_tb/orchard-thunderbolt-setup.sh"
+python3 -c 'import secrets; print(secrets.token_hex(32))' > "$WZ_REMOTE/home/.orchard/cluster.key"
 rm -f "$WORK/wz-reg/cluster.key"
-wz_other=$(head -c 64 "$WZ_REMOTE/home/.jucee/cluster.key")
+wz_other=$(head -c 64 "$WZ_REMOTE/home/.orchard/cluster.key")
 curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$WZ/cluster/hostkey?host=127.0.0.1"
 curl -s --noproxy '*' -o /dev/null -X POST -H 'Content-Type: application/json' \
   -d '{"host":"127.0.0.1","user":"tester","password":"s3cret pass","fingerprint":"SHA256:FAKEPRINTforTheWizardTest"}' \
@@ -22054,12 +22055,12 @@ for _ in $(seq 1 80); do
   sleep 0.25
 done
 printf '%s' "$wz_state" | grep -q '"ok":false' && printf '%s' "$wz_state" | grep -q 'in another cluster' \
-  && [ "$(head -c 64 "$WZ_REMOTE/home/.jucee/cluster.key")" = "$wz_other" ] \
+  && [ "$(head -c 64 "$WZ_REMOTE/home/.orchard/cluster.key")" = "$wz_other" ] \
   && ok "a Mac in another cluster is said to be so and left as it is" \
   || bad "a Mac in another cluster is said to be so and left as it is" "$wz_state"
 printf '%s' "$wz_state" | grep -q '"steps":\["contact","key","thunderbolt","start"\]' \
-  && ok "an add to a Mac already running Jucee says it neither copies nor installs there" \
-  || bad "an add to a Mac already running Jucee says it neither copies nor installs there" "$wz_state"
+  && ok "an add to a Mac already running Orchard says it neither copies nor installs there" \
+  || bad "an add to a Mac already running Orchard says it neither copies nor installs there" "$wz_state"
 [ ! -f "$WORK/wz-reg/cluster.key" ] \
   && ok "and adding a Mac from another cluster leaves this unkeyed Mac without a key" \
   || bad "and adding a Mac from another cluster leaves this unkeyed Mac without a key" "$(ls -l "$WORK/wz-reg/cluster.key")"
@@ -22084,25 +22085,25 @@ wz_tb_run() {
 }
 wz_tb_run 's3cret pass'
 printf '%s' "$wz_tb" | grep -q '"name":"Mac mini","state":"done"' && [ "$(cat "$WORK/wz-sudo-pw" 2>/dev/null)" = given ] \
-  && grep -q "^sudo -S -p  /bin/bash .*jucee-thunderbolt-setup.sh --install /Library/Application Support/Jucee" "$WORK/wz-argv.log" \
+  && grep -q "^sudo -S -p  /bin/bash .*orchard-thunderbolt-setup.sh --install /Library/Application Support/Orchard" "$WORK/wz-argv.log" \
   && ! grep -q 's3cret' "$WORK/wz-argv.log" "$WORK/wz.log" "$WORK/wz.out" 2>/dev/null \
   && ok "one login sets up Thunderbolt on each Mac named, the password on ssh's prompt and sudo's input, never a command line or a log" \
   || bad "one login sets up Thunderbolt on each Mac named, the password on ssh's prompt and sudo's input, never a command line or a log" \
          "$wz_tb / $(cat "$WORK/wz-sudo-pw" 2>/dev/null) / $(grep -c s3cret "$WORK/wz-argv.log" "$WORK/wz.log" 2>/dev/null | tr '\n' ' ')"
 code=$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
   -d '{"token":"'"$(cat "$WORK/wz-token" 2>/dev/null)"'"}' "http://127.0.0.1:$WZ/cluster/askpass")
-grep -q "UserKnownHostsFile=$WZ_HOME/.jucee/known_hosts.thunderbolt" "$WORK/wz-argv.log" \
-  && grep -q 'PubkeyAuthentication=no' "$WORK/wz-argv.log" && [ ! -f "$WZ_HOME/.jucee/known_hosts.thunderbolt" ] \
+grep -q "UserKnownHostsFile=$WZ_HOME/.orchard/known_hosts.thunderbolt" "$WORK/wz-argv.log" \
+  && grep -q 'PubkeyAuthentication=no' "$WORK/wz-argv.log" && [ ! -f "$WZ_HOME/.orchard/known_hosts.thunderbolt" ] \
   && [ "$code" = "403" ] \
   && ok "and each Mac is reached by a file holding only the key shown for it, by password, its one-time token refused after" \
   || bad "and each Mac is reached by a file holding only the key shown for it, by password, its one-time token refused after" \
          "HTTP $code / $(grep -o 'UserKnownHostsFile=[^ ]*' "$WORK/wz-argv.log" | tail -n 1)"
-printf '%s\n' "127.0.0.1 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOTHERKEYOTHERKEYOTHERKEYOTHERKEYOTHERKEYOTHER" >> "$WZ_HOME/.jucee/known_hosts"
+printf '%s\n' "127.0.0.1 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOTHERKEYOTHERKEYOTHERKEYOTHERKEYOTHERKEYOTHER" >> "$WZ_HOME/.orchard/known_hosts"
 wz_both=$(curl -s --noproxy '*' "http://127.0.0.1:$WZ/cluster/hostkey?host=127.0.0.1")
-cp "$WZ_HOME/.jucee/known_hosts" "$WORK/wz-known-saved"
-grep -v FAKEFAKE "$WORK/wz-known-saved" > "$WZ_HOME/.jucee/known_hosts"
+cp "$WZ_HOME/.orchard/known_hosts" "$WORK/wz-known-saved"
+grep -v FAKEFAKE "$WORK/wz-known-saved" > "$WZ_HOME/.orchard/known_hosts"
 wz_changed=$(curl -s --noproxy '*' "http://127.0.0.1:$WZ/cluster/hostkey?host=127.0.0.1")
-cp "$WORK/wz-known-saved" "$WZ_HOME/.jucee/known_hosts"
+cp "$WORK/wz-known-saved" "$WZ_HOME/.orchard/known_hosts"
 printf '%s' "$wz_changed" | grep -q '"changed":true' && printf '%s' "$wz_both" | grep -q '"changed":false' \
   && ok "a Mac whose host key is none of the keys this Mac pinned for it is said to have changed" \
   || bad "a Mac whose host key is none of the keys this Mac pinned for it is said to have changed" "$wz_changed / $wz_both"
@@ -22138,13 +22139,13 @@ wz_mode=$(stat -f '%Lp' "$WORK/wz-reg/app.token" 2>/dev/null)
          "HTTP $code $(cat "$WORK/wz-out") / token ${#wz_app} mode $wz_mode"
 if [ -n "$wz_ip" ]; then
   code=$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
-    -H "X-Jucee-App: $wz_app" -d '{"status":"available","key":"'"$wz_acct_key"'"}' "http://$wz_ip:$WZ/cluster/account")
+    -H "X-Orchard-App: $wz_app" -d '{"status":"available","key":"'"$wz_acct_key"'"}' "http://$wz_ip:$WZ/cluster/account")
   [ "$code" = "403" ] && [ ! -f "$WORK/wz-reg/cluster.key" ] \
     && ok "and from another machine it is refused even with the token" \
     || bad "and from another machine it is refused even with the token" "HTTP $code from $wz_ip"
 fi
 : > "$WORK/wz-reg/cluster.key.tmp"
-wz_acct=$(curl -s --noproxy '*' -X POST -H 'Content-Type: application/json' -H "X-Jucee-App: $wz_app" \
+wz_acct=$(curl -s --noproxy '*' -X POST -H 'Content-Type: application/json' -H "X-Orchard-App: $wz_app" \
   -d '{"status":"available","key":"'"$wz_acct_key"'"}' "http://127.0.0.1:$WZ/cluster/account")
 wz_sup=$(curl -s --noproxy '*' "http://127.0.0.1:$WZ/supervisor")
 [ "$(head -c 64 "$WORK/wz-reg/cluster.key" 2>/dev/null)" = "$wz_acct_key" ] \
@@ -22154,7 +22155,7 @@ wz_sup=$(curl -s --noproxy '*' "http://127.0.0.1:$WZ/supervisor")
   && ok "a Mac in no cluster takes the cluster key its Apple Account holds, says so, and logs that it did, never the key" \
   || bad "a Mac in no cluster takes the cluster key its Apple Account holds, says so, and logs that it did, never the key" \
          "$wz_acct / $(printf '%s' "$wz_sup" | grep -o '"account":{[^}]*}')"
-wz_acct=$(curl -s --noproxy '*' -X POST -H 'Content-Type: application/json' -H "X-Jucee-App: $wz_app" \
+wz_acct=$(curl -s --noproxy '*' -X POST -H 'Content-Type: application/json' -H "X-Orchard-App: $wz_app" \
   -d '{"status":"available","key":"'"$(python3 -c 'import secrets; print(secrets.token_hex(32))')"'"}' \
   "http://127.0.0.1:$WZ/cluster/account")
 [ "$(head -c 64 "$WORK/wz-reg/cluster.key" 2>/dev/null)" = "$wz_acct_key" ] \
@@ -22162,14 +22163,14 @@ wz_acct=$(curl -s --noproxy '*' -X POST -H 'Content-Type: application/json' -H "
   && ok "and a Mac in a cluster keeps its key when its account holds another, and says so" \
   || bad "and a Mac in a cluster keeps its key when its account holds another, and says so" "$wz_acct"
 rm -f "$WORK/wz-reg/cluster.key"
-wz_acct=$(curl -s --noproxy '*' -X POST -H 'Content-Type: application/json' -H "X-Jucee-App: $wz_app" \
+wz_acct=$(curl -s --noproxy '*' -X POST -H 'Content-Type: application/json' -H "X-Orchard-App: $wz_app" \
   -d '{"status":"noAccount","key":"'"$wz_acct_key"'"}' "http://127.0.0.1:$WZ/cluster/account")
 [ ! -f "$WORK/wz-reg/cluster.key" ] && printf '%s' "$wz_acct" | grep -q '"status":"noAccount","cluster":"none"' \
   && ok "and a key comes with an account only when iCloud says the account is there" \
   || bad "and a key comes with an account only when iCloud says the account is there" "$wz_acct"
 wz_proof=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
 wz_proof_upper=$(printf '%s' "$wz_proof" | tr 'a-f' 'A-F')
-curl -s --noproxy '*' -o /dev/null -X POST -H 'Content-Type: application/json' -H "X-Jucee-App: $wz_app" \
+curl -s --noproxy '*' -o /dev/null -X POST -H 'Content-Type: application/json' -H "X-Orchard-App: $wz_app" \
   -d '{"status":"available","proof":"'"$wz_proof_upper"'"}' "http://127.0.0.1:$WZ/cluster/account"
 wz_sup=$(curl -s --noproxy '*' "http://127.0.0.1:$WZ/supervisor")
 printf '%s' "$wz_sup" | grep -q '"account":{"status":"available","cluster":"none","proof":"'"$wz_proof"'"}' \
@@ -22178,21 +22179,21 @@ printf '%s' "$wz_sup" | grep -q '"account":{"status":"available","cluster":"none
   || bad "a Mac shows the proof of its Apple Account the app hands it, so a Mac on the same account can know it" \
          "$(printf '%s' "$wz_sup" | grep -o '"account":{[^}]*}')"
 code=$(curl -s --noproxy '*' -o "$WORK/wz-out" -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
-  -H "X-Jucee-App: $wz_app" -d '{"status":"available","proof":"not a proof"}' "http://127.0.0.1:$WZ/cluster/account")
+  -H "X-Orchard-App: $wz_app" -d '{"status":"available","proof":"not a proof"}' "http://127.0.0.1:$WZ/cluster/account")
 wz_sup=$(curl -s --noproxy '*' "http://127.0.0.1:$WZ/supervisor")
 [ "$code" = "400" ] && grep -q '"bad_proof"' "$WORK/wz-out" \
   && printf '%s' "$wz_sup" | grep -q '"proof":"'"$wz_proof"'"' \
   && ok "and a proof that is not 64 hex digits is refused, changing nothing" \
   || bad "and a proof that is not 64 hex digits is refused, changing nothing" \
          "HTTP $code $(cat "$WORK/wz-out") / $(printf '%s' "$wz_sup" | grep -o '"account":{[^}]*}')"
-curl -s --noproxy '*' -o /dev/null -X POST -H 'Content-Type: application/json' -H "X-Jucee-App: $wz_app" \
+curl -s --noproxy '*' -o /dev/null -X POST -H 'Content-Type: application/json' -H "X-Orchard-App: $wz_app" \
   -d '{"status":"noAccount"}' "http://127.0.0.1:$WZ/cluster/account"
 wz_sup=$(curl -s --noproxy '*' "http://127.0.0.1:$WZ/supervisor")
 printf '%s' "$wz_sup" | grep -q '"account":{"status":"noAccount","cluster":"none"}' \
   && ok "and a Mac signed out of iCloud shows no proof" \
   || bad "and a Mac signed out of iCloud shows no proof" "$(printf '%s' "$wz_sup" | grep -o '"account":{[^}]*}')"
 rm -f "$WORK/wz-reg/cluster.key"
-rm -f "$WZ_REMOTE/home/.jucee/cluster.key"
+rm -f "$WZ_REMOTE/home/.orchard/cluster.key"
 wz_shared=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
 printf '%s\n' "$wz_shared" > "$WORK/wz-reg/cluster.key"
 chmod 600 "$WORK/wz-reg/cluster.key"
@@ -22205,14 +22206,14 @@ for _ in $(seq 1 80); do
   printf '%s' "$wz_state" | grep -q '"done":true' && break
   sleep 0.25
 done
-wz_remote=$(head -c 64 "$WZ_REMOTE/home/.jucee/cluster.key" 2>/dev/null)
-wz_mode=$(stat -f '%Lp' "$WZ_REMOTE/home/.jucee/cluster.key" 2>/dev/null)
+wz_remote=$(head -c 64 "$WZ_REMOTE/home/.orchard/cluster.key" 2>/dev/null)
+wz_mode=$(stat -f '%Lp' "$WZ_REMOTE/home/.orchard/cluster.key" 2>/dev/null)
 printf '%s' "$wz_state" | grep -q '"ok":true' && [ "$(head -c 64 "$WORK/wz-reg/cluster.key")" = "$wz_shared" ] \
   && [ "$wz_remote" = "$wz_shared" ] && [ "$wz_mode" = 600 ] \
   && ok "an add to a keyed cluster gives the new Mac that existing key (0600) and leaves the key unchanged" \
   || bad "an add to a keyed cluster gives the new Mac that existing key (0600) and leaves the key unchanged" \
          "$wz_state / local $(head -c 16 "$WORK/wz-reg/cluster.key") remote ${#wz_remote} mode $wz_mode"
-rm -f "$WORK/wz-reg/cluster.key" "$WZ_REMOTE/home/.jucee/cluster.key"
+rm -f "$WORK/wz-reg/cluster.key" "$WZ_REMOTE/home/.orchard/cluster.key"
 stop_pid "$SUP_WZ"
 
 echo
@@ -22221,7 +22222,7 @@ JN_A=$((PORT + 121)); JN_B=$((PORT + 122)); JN_C=$((PORT + 123))
 for d in jn-a jn-b jn-c; do mkdir -p "$WORK/$d"; : > "$WORK/$d/models.ini"; done
 python3 -c 'import secrets; print(secrets.token_hex(32))' > "$WORK/jn-a/cluster.key"; chmod 600 "$WORK/jn-a/cluster.key"
 jn_start() {
-  "$BIN" --port "$1" --host 127.0.0.1 --no-peers --allow-control --dashboard-dir "$HERE/../console" \
+  "$BIN" --port "$1" --host 127.0.0.1 --no-peers --allow-control --dashboard-dir "$HERE/../app/console" \
     --models-dir "$WORK/models" --registry "$WORK/$2/models.ini" --log "$WORK/$2.log" --self "$WORK/child.sh" \
     > "$WORK/$2.out" 2>&1 &
 }
@@ -22281,7 +22282,7 @@ code=$(jn_post "$JN_A/cluster/invite/confirm" '{"host":"127.0.0.1","port":"'"$JN
 jn_ip=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null)
 if [ -n "$jn_ip" ]; then
   stop_pid "$SUP_JN_A"
-  "$BIN" --port "$JN_A" --host 0.0.0.0 --no-peers --allow-control --dashboard-dir "$HERE/../console" \
+  "$BIN" --port "$JN_A" --host 0.0.0.0 --no-peers --allow-control --dashboard-dir "$HERE/../app/console" \
     --models-dir "$WORK/models" --registry "$WORK/jn-a/models.ini" --log "$WORK/jn-a.log" --self "$WORK/child.sh" \
     > "$WORK/jn-a.out" 2>&1 &
   SUP_JN_A=$!
@@ -22297,13 +22298,13 @@ echo
 echo "== creating a cluster key for a third Mac propagates to trusted-SSH unkeyed peers and warns on remaining unkeyed peers =="
 UK_A=$((PORT + 441)); UK_B=$((PORT + 442)); UK_C=$((PORT + 443))
 UK_BIN="$WORK/uk-bin"
-mkdir -p "$UK_BIN" "$WORK/uk-a/home/.jucee" "$WORK/uk-b/home/.jucee" "$WORK/uk-c/home/.jucee"
-for d in uk-a uk-b uk-c; do : > "$WORK/$d/home/.jucee/models.ini"; done
-printf '{"nodeId":"0000000000000441"}\n' > "$WORK/uk-a/home/.jucee/node.json"
-printf '{"nodeId":"0000000000000442"}\n' > "$WORK/uk-b/home/.jucee/node.json"
-printf '{"nodeId":"0000000000000443"}\n' > "$WORK/uk-c/home/.jucee/node.json"
+mkdir -p "$UK_BIN" "$WORK/uk-a/home/.orchard" "$WORK/uk-b/home/.orchard" "$WORK/uk-c/home/.orchard"
+for d in uk-a uk-b uk-c; do : > "$WORK/$d/home/.orchard/models.ini"; done
+printf '{"nodeId":"0000000000000441"}\n' > "$WORK/uk-a/home/.orchard/node.json"
+printf '{"nodeId":"0000000000000442"}\n' > "$WORK/uk-b/home/.orchard/node.json"
+printf '{"nodeId":"0000000000000443"}\n' > "$WORK/uk-c/home/.orchard/node.json"
 printf '[{"nodeId":"0000000000000442","name":"Mac Studio 1","host":"127.0.0.1","port":%d}]\n' "$UK_B" > "$WORK/uk-a/nodes.json"
-printf '127.0.0.1 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIUKFAKEKEYFOREXISTINGPEER\n' > "$WORK/uk-a/home/.jucee/known_hosts"
+printf '127.0.0.1 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIUKFAKEKEYFOREXISTINGPEER\n' > "$WORK/uk-a/home/.orchard/known_hosts"
 cat > "$UK_BIN/ssh" <<EOF
 #!/bin/sh
 printf '%s\n' "ssh \$*" >> "$WORK/uk-ssh.log"
@@ -22316,7 +22317,7 @@ uk_start() {
   local peer_flags="--no-peers"
   [ -n "${3:-}" ] && peer_flags="--no-advertise --service _ds4uk$PORT._tcp --nodes-file $3"
   PATH="$UK_BIN:$PATH" HOME="$WORK/$2/home" "$BIN" --port "$1" --host 127.0.0.1 $peer_flags --allow-control \
-    --dashboard-dir "$HERE/../console" --models-dir "$WORK/models" --registry "$WORK/$2/home/.jucee/models.ini" \
+    --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/models" --registry "$WORK/$2/home/.orchard/models.ini" \
     --log "$WORK/$2.log" --self "$WORK/child.sh" > "$WORK/$2.out" 2>&1 &
 }
 uk_start "$UK_B" uk-b; SUP_UK_B=$!
@@ -22333,10 +22334,10 @@ uk_post() { curl -s --noproxy '*' -o "$WORK/uk-out" -w '%{http_code}' -X POST -H
 touch "$WORK/uk-ssh-allow"
 uk_post "$UK_A/cluster/invite" '{"host":"127.0.0.1","port":"'"$UK_C"'","name":"Mac Studio 2"}' > /dev/null
 code=$(uk_post "$UK_A/cluster/invite/confirm" '{"host":"127.0.0.1","port":"'"$UK_C"'"}')
-uk_ka=$(head -c 64 "$WORK/uk-a/home/.jucee/cluster.key" 2>/dev/null)
-uk_kb=$(head -c 64 "$WORK/uk-b/home/.jucee/cluster.key" 2>/dev/null)
-uk_kc=$(head -c 64 "$WORK/uk-c/home/.jucee/cluster.key" 2>/dev/null)
-uk_mb=$(stat -f '%Lp' "$WORK/uk-b/home/.jucee/cluster.key" 2>/dev/null)
+uk_ka=$(head -c 64 "$WORK/uk-a/home/.orchard/cluster.key" 2>/dev/null)
+uk_kb=$(head -c 64 "$WORK/uk-b/home/.orchard/cluster.key" 2>/dev/null)
+uk_kc=$(head -c 64 "$WORK/uk-c/home/.orchard/cluster.key" 2>/dev/null)
+uk_mb=$(stat -f '%Lp' "$WORK/uk-b/home/.orchard/cluster.key" 2>/dev/null)
 for _ in $(seq 1 30); do
   curl -s --noproxy '*' "http://127.0.0.1:$UK_A/peers" | grep -q '"clusterKeyed":true' && break
   sleep 0.1
@@ -22348,27 +22349,28 @@ done
   && ok "generating a new cluster key automatically propagates it (0600) to existing unkeyed peers over trusted BatchMode SSH without locking them out" \
   || bad "generating a new cluster key automatically propagates it (0600) to existing unkeyed peers over trusted BatchMode SSH without locking them out" \
          "HTTP $code out=$(cat "$WORK/uk-out") ka=${#uk_ka} kb=${#uk_kb} kc=${#uk_kc} mode=$uk_mb peers=$(curl -s --noproxy '*' "http://127.0.0.1:$UK_A/peers")"
-rm -f "$WORK/uk-ssh-allow" "$WORK/uk-a/home/.jucee/cluster.key" "$WORK/uk-b/home/.jucee/cluster.key" "$WORK/uk-c/home/.jucee/cluster.key"
+rm -f "$WORK/uk-ssh-allow" "$WORK/uk-a/home/.orchard/cluster.key" "$WORK/uk-b/home/.orchard/cluster.key" "$WORK/uk-c/home/.orchard/cluster.key"
 for _ in $(seq 1 40); do
   curl -s --noproxy '*' "http://127.0.0.1:$UK_A/peers" | grep -q '"clusterKeyed":false' && break
   sleep 0.2
 done
 uk_post "$UK_A/cluster/invite" '{"host":"127.0.0.1","port":"'"$UK_C"'","name":"Mac Studio 2"}' > /dev/null
 code=$(uk_post "$UK_A/cluster/invite/confirm" '{"host":"127.0.0.1","port":"'"$UK_C"'"}')
-[ "$code" = 200 ] && [ ! -f "$WORK/uk-b/home/.jucee/cluster.key" ] \
+[ "$code" = 200 ] && [ ! -f "$WORK/uk-b/home/.orchard/cluster.key" ] \
   && grep -q '"unkeyedNote":".*still has no cluster key.*Open Add machines and click Secure' "$WORK/uk-out" \
   && ok "and when an existing unkeyed peer has no trusted SSH key login, it receives no key over HTTP and the wizard prompts to Secure it" \
   || bad "and when an existing unkeyed peer has no trusted SSH key login, it receives no key over HTTP and the wizard prompts to Secure it" \
-         "HTTP $code out=$(cat "$WORK/uk-out") b_key=$(ls -l "$WORK/uk-b/home/.jucee/cluster.key" 2>&1)"
+         "HTTP $code out=$(cat "$WORK/uk-out") b_key=$(ls -l "$WORK/uk-b/home/.orchard/cluster.key" 2>&1)"
 stop_pid "$SUP_UK_A"; stop_pid "$SUP_UK_B"; stop_pid "$SUP_UK_C"
 
 echo
 echo "== turning benchmark uploads off is one choice for the whole cluster =="
 UP_A=$((PORT + 446)); UP_B=$((PORT + 447))
-mkdir -p "$WORK/up-a/home/.jucee" "$WORK/up-b/home/.jucee"
+mkdir -p "$WORK/up-a/home/.orchard" "$WORK/up-b/home/.orchard"
 : > "$WORK/up-a/models.ini"; : > "$WORK/up-b/models.ini"
-printf '{"nodeId":"0000000000000446"}\n' > "$WORK/up-a/home/.jucee/node.json"
-printf '{"nodeId":"0000000000000447"}\n' > "$WORK/up-b/home/.jucee/node.json"
+printf 'community_upload = true\n' > "$WORK/up-a/engine.ini"; cp "$WORK/up-a/engine.ini" "$WORK/up-b/engine.ini"
+printf '{"nodeId":"0000000000000446"}\n' > "$WORK/up-a/home/.orchard/node.json"
+printf '{"nodeId":"0000000000000447"}\n' > "$WORK/up-b/home/.orchard/node.json"
 printf '[{"nodeId":"0000000000000447","host":"127.0.0.1","port":%d}]\n' "$UP_B" > "$WORK/up-a/nodes.json"
 up_start_b() {
   HOME="$WORK/up-b/home" "$BIN" --port "$UP_B" --host 127.0.0.1 --no-peers --allow-control \
@@ -22433,7 +22435,7 @@ printf '%s' "$up_stale" | grep -q '"applied":false' && printf '%s' "$up_b2" | gr
 curl -s --noproxy '*' -o /dev/null -X POST -H 'Content-Type: application/json' \
   -d '{"communityUpload":true}' "http://127.0.0.1:$UP_A/engine"
 for _ in $(seq 1 80); do
-  curl -s --noproxy '*' "http://127.0.0.1:$UP_B/engine" | grep -q '"communityUpload":""' && break
+  curl -s --noproxy '*' "http://127.0.0.1:$UP_B/engine" | grep -q '"communityUpload":"true"' && break
   sleep 0.25
 done
 stop_pid "$SUP_UP_B"
@@ -22470,21 +22472,21 @@ cat > "$WORK/tk-leader-engine.sh" <<EOF
 printf '%s\n' "\${DS4_TP_TOKEN:-none}" > "$WORK/tk-token-leader"
 exec sleep 600
 EOF
-cat > "$WORK/tk-w/bin/jucee-engine" <<EOF
+cat > "$WORK/tk-w/bin/orchard-engine" <<EOF
 #!/bin/sh
 printf '%s\n' "\${DS4_TP_TOKEN:-none}" > "$WORK/tk-token-worker"
 exec sleep 600
 EOF
-cp "$WORK/tk-w/bin/jucee-engine" "$WORK/tk-w/bin/ds4"
-chmod +x "$WORK/tk-leader-engine.sh" "$WORK/tk-w/bin/ds4" "$WORK/tk-w/bin/jucee-engine"
+cp "$WORK/tk-w/bin/orchard-engine" "$WORK/tk-w/bin/ds4"
+chmod +x "$WORK/tk-leader-engine.sh" "$WORK/tk-w/bin/ds4" "$WORK/tk-w/bin/orchard-engine"
 tk_start() {
-  "$BIN" --port "$TK_L" --host 127.0.0.1 --no-peers --allow-control --dashboard-dir "$HERE/../console" \
+  "$BIN" --port "$TK_L" --host 127.0.0.1 --no-peers --allow-control --dashboard-dir "$HERE/../app/console" \
     --models-dir "$WORK/models" --registry "$WORK/tk-l/models.ini" --log "$WORK/tk-l.log" \
     --self "$WORK/tk-leader-engine.sh" > "$WORK/tk-l.out" 2>&1 &
   SUP_TK_L=$!
-  "$BIN" --port "$TK_W" --host 127.0.0.1 --no-peers --allow-control --dashboard-dir "$HERE/../console" \
+  "$BIN" --port "$TK_W" --host 127.0.0.1 --no-peers --allow-control --dashboard-dir "$HERE/../app/console" \
     --models-dir "$WORK/models" --registry "$WORK/tk-w/models.ini" --log "$WORK/tk-w.log" \
-    --self "$WORK/tk-w/bin/jucee-engine" > "$WORK/tk-w.out" 2>&1 &
+    --self "$WORK/tk-w/bin/orchard-engine" > "$WORK/tk-w.out" 2>&1 &
   SUP_TK_W=$!
   for _ in $(seq 1 50); do
     curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$TK_L/health" \
@@ -22511,7 +22513,7 @@ printf '%s\n' "$tk_key" > "$WORK/tk-l/cluster.key"; printf '%s\n' "$tk_key" > "$
 tk_start
 tk_launch "$tk_body"
 tk_run=$(curl -s --noproxy '*' "http://127.0.0.1:$TK_L/instance" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("runId") or "")')
-tk_want=$(python3 -c 'import hmac,hashlib,sys; print(hmac.new(bytes.fromhex(sys.argv[1]), b"jucee run token v1\n" + sys.argv[2].encode(), hashlib.sha256).hexdigest())' "$tk_key" "$tk_run")
+tk_want=$(python3 -c 'import hmac,hashlib,sys; print(hmac.new(bytes.fromhex(sys.argv[1]), b"orchard run token v1\n" + sys.argv[2].encode(), hashlib.sha256).hexdigest())' "$tk_key" "$tk_run")
 tk_lead=$(cat "$WORK/tk-token-leader" 2>/dev/null); tk_work=$(cat "$WORK/tk-token-worker" 2>/dev/null)
 [ -n "$tk_run" ] && [ "$tk_lead" = "$tk_want" ] && [ "$tk_work" = "$tk_want" ] \
   && ok "both machines' engines are given the run's token, the HMAC of its id under the cluster's key" \
@@ -22522,7 +22524,7 @@ curl -s --noproxy '*' -o /dev/null -X DELETE "http://127.0.0.1:$TK_W/instance"
 tk_helper_body='{"modelId":"tk","workers":[{"host":"127.0.0.1","port":'"$TK_W"',"modelId":"tk","role":"helper","listen":"0.0.0.0 9920","layers":"0:9"}]}'
 tk_launch "$tk_helper_body"
 tk_hrun=$(curl -s --noproxy '*' "http://127.0.0.1:$TK_L/instance" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("runId") or "")')
-tk_hwant=$(python3 -c 'import hmac,hashlib,sys; print(hmac.new(bytes.fromhex(sys.argv[1]), b"jucee run token v1\n" + sys.argv[2].encode(), hashlib.sha256).hexdigest())' "$tk_key" "$tk_hrun")
+tk_hwant=$(python3 -c 'import hmac,hashlib,sys; print(hmac.new(bytes.fromhex(sys.argv[1]), b"orchard run token v1\n" + sys.argv[2].encode(), hashlib.sha256).hexdigest())' "$tk_key" "$tk_hrun")
 tk_hlead=$(cat "$WORK/tk-token-leader" 2>/dev/null); tk_hwork=$(cat "$WORK/tk-token-worker" 2>/dev/null)
 [ -n "$tk_hrun" ] && [ "$tk_hlead" = "$tk_hwant" ] && [ "$tk_hwork" = "$tk_hwant" ] \
   && ok "a co-prefill leader and its helper both receive the run's token" \
@@ -22555,7 +22557,7 @@ PT_HOLDER=$!
 sleep 0.5
 "$BIN" --port "$PT_HELD" --host 127.0.0.1 --no-peers --allow-control --models-dir "$WORK/models" \
   --registry "$WORK/pt/models.ini" --log "$WORK/pt-held.log" > "$WORK/pt-held.out" 2>&1
-grep -q "jucee-supervisor: port $PT_HELD is taken by .*(pid $PT_HOLDER)" "$WORK/pt-held.out" \
+grep -q "orchard-supervisor: port $PT_HELD is taken by .*(pid $PT_HOLDER)" "$WORK/pt-held.out" \
   && ok "a supervisor whose port is taken says who holds it, in the line the menu shows" \
   || bad "a supervisor whose port is taken says who holds it, in the line the menu shows" "$(tail -2 "$WORK/pt-held.out")"
 PT_LO=$((PORT + 117))
@@ -22570,7 +22572,7 @@ for _ in $(seq 1 30); do kill -0 "$PT_LO_SUP" 2>/dev/null || break; sleep 0.1; d
 if kill -0 "$PT_LO_SUP" 2>/dev/null; then
   kill "$PT_LO_SUP"; bad "a port another program holds on loopback alone is taken for every interface" "it started"
 else
-  grep -q "jucee-supervisor: port $PT_LO is taken by .*(pid $PT_LO_HOLDER)" "$WORK/pt-lo.out" \
+  grep -q "orchard-supervisor: port $PT_LO is taken by .*(pid $PT_LO_HOLDER)" "$WORK/pt-lo.out" \
     && ok "a port another program holds on loopback alone is taken for every interface" \
     || bad "a port another program holds on loopback alone is taken for every interface" "$(tail -2 "$WORK/pt-lo.out")"
 fi
@@ -22606,11 +22608,11 @@ ch_sup=$(curl -s --noproxy '*' "http://127.0.0.1:$PT/supervisor")
 ch_clr=$(curl -s --noproxy '*' -X POST -H 'Content-Type: application/json' \
   -d '{"host":""}' "http://127.0.0.1:$PT/cluster/host")
 python3 - "$ch_def" "$ch_bad" "$ch_set" "$ch_stale" "$ch_zero" "$ch_sup" "$ch_clr" <<'PYEOF' \
-  && ok "cluster host defaults to jucee, validates and normalizes .local, ignores stale peer epochs, and can be cleared" \
-  || bad "cluster host defaults to jucee, validates and normalizes .local, ignores stale peer epochs, and can be cleared" "$ch_def | $ch_bad | $ch_set | $ch_stale | $ch_zero | $ch_clr"
+  && ok "cluster host defaults to orchard, validates and normalizes .local, ignores stale peer epochs, and can be cleared" \
+  || bad "cluster host defaults to orchard, validates and normalizes .local, ignores stale peer epochs, and can be cleared" "$ch_def | $ch_bad | $ch_set | $ch_stale | $ch_zero | $ch_clr"
 import json, sys
 d_def = json.loads(sys.argv[1])
-assert d_def["host"] == "jucee" and d_def["fqdn"] == "jucee.local", d_def
+assert d_def["host"] == "orchard" and d_def["fqdn"] == "orchard.local", d_def
 assert sys.argv[2] == "400", sys.argv[2]
 d_set = json.loads(sys.argv[3])
 assert d_set["ok"] and d_set["host"] == "my-lab" and d_set["fqdn"] == "my-lab.local" and d_set["epoch"] > 1, d_set
@@ -22766,7 +22768,7 @@ from make_fake_gguf import BOOL, STR, U32, kv, tensor
 
 root = work / "owned-restore"
 root.mkdir()
-engine = root / "jucee-engine"
+engine = root / "orchard-engine"
 fixture = root / "engine.py"
 fixture.write_text(r'''
 import json
@@ -22889,7 +22891,7 @@ class ProofHandler(Handler):
         if not run or self.path != "/v1/models" or self.headers.get("X-Request-Id") != run + "-route":
             return super().do_GET()
         assert self.client_address[0] == self.server.server_address[0] == "127.0.0.1"
-        assert not any(x in self.headers for x in ("Authorization", "X-Jucee-App", "X-Jucee-Signature"))
+        assert not any(x in self.headers for x in ("Authorization", "X-Orchard-App", "X-Orchard-Signature"))
         ranks = routed_ranks()
         if ranks and (root / ("wrong-native-span-" + run)).exists():
             ranks[0]["firstLayer"] -= 1
@@ -22987,7 +22989,7 @@ jobs = {}
 nodes = ["restore-leader", "restore-worker"]
 ports = [base, base + 1]
 homes = [root / "a", root / "b"]
-app = [home / ".jucee" for home in homes]
+app = [home / ".orchard" for home in homes]
 hosts = ["fixture-studio", "fixture-laptop"]
 
 def app_token(i):
@@ -22996,7 +22998,7 @@ def app_token(i):
 def exchange(i, method, path, payload, timeout, auth=True, rid=None):
     headers = {"Content-Type": "application/json"}
     if auth:
-        headers["X-Jucee-App"] = app_token(i)
+        headers["X-Orchard-App"] = app_token(i)
     if rid:
         headers["X-Request-Id"] = rid
     conn = http.client.HTTPConnection("127.0.0.1", ports[i], timeout=timeout)
@@ -23032,9 +23034,9 @@ def until(probe, detail=None):
 def start_supervisor(i, thermal):
     home = homes[i]
     env = dict(os.environ, HOME=str(home), DS4_LOCK_FILE=str(home / "engine.lock"),
-               JUCEE_TEST_RESTORE_THERMAL=thermal)
+               ORCHARD_TEST_RESTORE_THERMAL=thermal)
     if i == 1:
-        env["JUCEE_TEST_RESTORE_LIVE_BYTES"] = str(26 << 30)
+        env["ORCHARD_TEST_RESTORE_LIVE_BYTES"] = str(26 << 30)
     with (home / "startup.log").open("ab") as output:
         job = subprocess.Popen([str(binary), "--no-advertise", "--allow-control", "--host", "127.0.0.1",
             "--port", str(ports[i]), "--models-dir", str(home), "--self", str(engine),
@@ -23144,10 +23146,10 @@ ctx = 512
         path = url.path + ("?" + url.query if url.query else "")
         headers = dict(req.header_items())
         if i:
-            assert headers.get("X-jucee-app") in (local_token, stale_token)
+            assert headers.get("X-orchard-app") in (local_token, stale_token)
             assert "Authorization" not in headers
         else:
-            assert "X-jucee-app" not in headers and headers.get("Authorization") == "Bearer " + api
+            assert "X-orchard-app" not in headers and headers.get("Authorization") == "Bearer " + api
         if req.get_method() == "POST" and url.path.count("/") == 2:
             launch = json.loads(req.data)["launchId"]
             if (i, launch) in lost_posts:
@@ -23174,10 +23176,10 @@ ctx = 512
         else:
             raise AssertionError("unexpected admission: " + reason)
 
-    guard = Path(pwd.getpwuid(os.getuid()).pw_dir) / "jucee-work" / "scripts" / "phase-guard.sh"
+    guard = Path(pwd.getpwuid(os.getuid()).pw_dir) / "orchard-work" / "scripts" / "phase-guard.sh"
     with mock.patch.multiple(jw, MBP=hosts[1], _KEY=[], muse_queue_owned=lambda: None,
                              _run_phase_guard=lambda path: Path(path) == guard), \
-         mock.patch.dict(os.environ, JUCEE_PHASE_GUARD=str(guard), JUCEE_API_KEY=api), \
+         mock.patch.dict(os.environ, ORCHARD_PHASE_GUARD=str(guard), ORCHARD_API_KEY=api), \
          mock.patch.object(urllib.request, "urlopen", transport):
         stale = jw.MuseRestore("muse", dict(zip(hosts, nodes)), build, stale_token)
         cut = jw.MUSE_CUTS[1]
@@ -23563,13 +23565,13 @@ ctx = 512
     if lan_ip and not lan_ip.startswith("127."):
         auth_port = ports[1] + 7
         auth_home = root / "auth-mode"
-        auth_app = auth_home / ".jucee"
+        auth_app = auth_home / ".orchard"
         auth_app.mkdir(parents=True)
         (auth_app / "node.json").write_text(json.dumps({"nodeId": secrets.token_hex(8)}))
         (auth_app / "cluster.key").write_text(key + "\n")
         (auth_app / "cluster.key").chmod(0o600)
         auth_env = dict(os.environ, HOME=str(auth_home), DS4_LOCK_FILE=str(auth_home / "engine.lock"),
-                        JUCEE_TEST_RESTORE_THERMAL="nominal")
+                        ORCHARD_TEST_RESTORE_THERMAL="nominal")
         def raw_http(host, method, path, headers=None, data=None):
             req = urllib.request.Request(f"http://{host}:{auth_port}{path}", data=data, method=method, headers=headers or {})
             try:
@@ -23596,7 +23598,7 @@ ctx = 512
                                json.dumps({"key": derived_key}).encode())
         assert st == 200, st
         cookie = hdrs.get("Set-Cookie", "").split(";", 1)[0]
-        assert cookie.startswith("jucee_session="), cookie
+        assert cookie.startswith("orchard_session="), cookie
         st, _, body = raw_http(lan_ip, "GET", probe, {"Cookie": cookie})
         assert st == 403 and b"restore_control" in body, (st, body)
         p.terminate()
@@ -23652,7 +23654,7 @@ model = $WORK/ergo-models/Ergo-IQ2_XXS-Q2_K-Q8.gguf
 ctx = 131072
 EOF
 "$BIN" --port "$ERGO_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/ergo-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/ergo-models" \
   --registry "$WORK/ergo.ini" --log "$WORK/ergo.log" \
   --self "$WORK/child.sh" > "$WORK/ergo.out" 2>&1 &
 SUP_ERGO=$!
@@ -24312,13 +24314,13 @@ mtp_model = $WORK/oom-models/Ergo-DSpark-Q8.gguf
 model = $WORK/oom-models/tiny.gguf
 ctx = 8192
 EOF
-cat > "$WORK/oom-bin/jucee-engine" <<EOF
+cat > "$WORK/oom-bin/orchard-engine" <<EOF
 #!/bin/sh
 echo "\$@" > "$WORK/oom-argv-studio"
 echo "\$@" >> "$WORK/oom-spawns-studio"
 exec python3 "$HERE/legacy_server.py" "\$@"
 EOF
-cp "$WORK/oom-bin/jucee-engine" "$WORK/oom-bin/ds4"
+cp "$WORK/oom-bin/orchard-engine" "$WORK/oom-bin/ds4"
 cat > "$WORK/oom-engine-mbp.sh" <<EOF
 #!/bin/sh
 echo "\$@" > "$WORK/oom-argv-mbp"
@@ -24334,33 +24336,33 @@ cat > "$WORK/oom-engine-tight.sh" <<EOF
 echo "\$@" > "$WORK/oom-argv-tight"
 exec python3 "$HERE/legacy_server.py" "\$@"
 EOF
-chmod +x "$WORK/oom-bin/jucee-engine" "$WORK/oom-bin/ds4" "$WORK/oom-engine-mbp.sh" "$WORK/oom-engine-low.sh" "$WORK/oom-engine-tight.sh"
+chmod +x "$WORK/oom-bin/orchard-engine" "$WORK/oom-bin/ds4" "$WORK/oom-engine-mbp.sh" "$WORK/oom-engine-low.sh" "$WORK/oom-engine-tight.sh"
 HOME="$WORK/oom-home-studio" \
-  JUCEE_TEST_HOST_MEMORY="274877906944 273631952896 5314619311 4294967296 266287972352" \
+  ORCHARD_TEST_HOST_MEMORY="274877906944 273631952896 5314619311 4294967296 266287972352" \
   "$BIN" --port "$OOM_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/oom-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/oom-models" \
   --registry "$WORK/oom.ini" --log "$WORK/oom-studio.log" \
-  --self "$WORK/oom-bin/jucee-engine" > "$WORK/oom-studio.out" 2>&1 &
+  --self "$WORK/oom-bin/orchard-engine" > "$WORK/oom-studio.out" 2>&1 &
 SUP_OOM=$!
 HOME="$WORK/oom-home-mbp" \
-  JUCEE_TEST_HOST_MEMORY="137438953472 136472592384 5368709120 4294967296 128849018880" \
+  ORCHARD_TEST_HOST_MEMORY="137438953472 136472592384 5368709120 4294967296 128849018880" \
   "$BIN" --port "$OOM_MBP_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/oom-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/oom-models" \
   --registry "$WORK/oom.ini" --log "$WORK/oom-mbp.log" \
   --self "$WORK/oom-engine-mbp.sh" > "$WORK/oom-mbp.out" 2>&1 &
 SUP_OOM_MBP=$!
 HOME="$WORK/oom-home-low" \
-  JUCEE_TEST_HOST_MEMORY="274877906944 273631952896 5314619311 4294967296 266287972352" \
-  JUCEE_TEST_RESTORE_LIVE_BYTES="107374182400" \
+  ORCHARD_TEST_HOST_MEMORY="274877906944 273631952896 5314619311 4294967296 266287972352" \
+  ORCHARD_TEST_RESTORE_LIVE_BYTES="107374182400" \
   "$BIN" --port "$OOM_LOW_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/oom-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/oom-models" \
   --registry "$WORK/oom.ini" --log "$WORK/oom-low.log" \
   --self "$WORK/oom-engine-low.sh" > "$WORK/oom-low.out" 2>&1 &
 SUP_OOM_LOW=$!
 HOME="$WORK/oom-home-tight" \
-  JUCEE_TEST_HOST_MEMORY="274877906944 273631952896 6946706965 4294967296 266287972352" \
+  ORCHARD_TEST_HOST_MEMORY="274877906944 273631952896 6946706965 4294967296 266287972352" \
   "$BIN" --port "$OOM_TIGHT_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/oom-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/oom-models" \
   --registry "$WORK/oom.ini" --log "$WORK/oom-tight.log" \
   --self "$WORK/oom-engine-tight.sh" > "$WORK/oom-tight.out" 2>&1 &
 SUP_OOM_TIGHT=$!
@@ -24577,40 +24579,40 @@ batched_session = 2
 EOF
 cp "$WORK/m5-stu/models.ini" "$WORK/m5-mbp/models.ini"
 cp "$WORK/m5-stu/models.ini" "$WORK/m5-tp/models.ini"
-cat > "$WORK/m5-bin/jucee-engine" <<EOF
+cat > "$WORK/m5-bin/orchard-engine" <<EOF
 #!/bin/sh
 echo "\$@" > "$WORK/m5-argv-stu"
 exec python3 "$HERE/legacy_server.py" "\$@"
 EOF
-cp "$WORK/m5-bin/jucee-engine" "$WORK/m5-bin/ds4"
+cp "$WORK/m5-bin/orchard-engine" "$WORK/m5-bin/ds4"
 cat > "$WORK/m5-engine-mbp.sh" <<EOF
 #!/bin/sh
 echo "\$@" > "$WORK/m5-argv-mbp"
 exec python3 "$HERE/legacy_server.py" "\$@"
 EOF
-chmod +x "$WORK/m5-bin/jucee-engine" "$WORK/m5-bin/ds4" "$WORK/m5-engine-mbp.sh"
+chmod +x "$WORK/m5-bin/orchard-engine" "$WORK/m5-bin/ds4" "$WORK/m5-engine-mbp.sh"
 HOME="$WORK/m5-home-stu" \
-  JUCEE_TEST_HOST_MEMORY="274877906944 273631952896 6399501598 5368709120 266287972352" \
-  JUCEE_TEST_HOST_MTE=1 \
+  ORCHARD_TEST_HOST_MEMORY="274877906944 273631952896 6399501598 5368709120 266287972352" \
+  ORCHARD_TEST_HOST_MTE=1 \
   "$BIN" --port "$M5_STU_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/m5-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/m5-models" \
   --registry "$WORK/m5-stu/models.ini" --log "$WORK/m5-stu.log" \
-  --self "$WORK/m5-bin/jucee-engine" > "$WORK/m5-stu.out" 2>&1 &
+  --self "$WORK/m5-bin/orchard-engine" > "$WORK/m5-stu.out" 2>&1 &
 SUP_M5_STU=$!
 HOME="$WORK/m5-home-mbp" \
-  JUCEE_TEST_HOST_MEMORY="137438953472 136472592384 5229122682 11660836864 128849018880" \
-  JUCEE_TEST_HOST_MTE=1 \
+  ORCHARD_TEST_HOST_MEMORY="137438953472 136472592384 5229122682 11660836864 128849018880" \
+  ORCHARD_TEST_HOST_MTE=1 \
   "$BIN" --port "$M5_MBP_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/m5-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/m5-models" \
   --registry "$WORK/m5-mbp/models.ini" --log "$WORK/m5-mbp.log" \
   --self "$WORK/m5-engine-mbp.sh" > "$WORK/m5-mbp.out" 2>&1 &
 SUP_M5_MBP=$!
 HOME="$WORK/m5-home-tp" \
-  JUCEE_TEST_HOST_MEMORY="274877906944 268435456000 4294967296 0 266287972352" \
+  ORCHARD_TEST_HOST_MEMORY="274877906944 268435456000 4294967296 0 266287972352" \
   "$BIN" --port "$M5_TP_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/m5-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/m5-models" \
   --registry "$WORK/m5-tp/models.ini" --log "$WORK/m5-tp.log" \
-  --self "$WORK/m5-bin/jucee-engine" > "$WORK/m5-tp.out" 2>&1 &
+  --self "$WORK/m5-bin/orchard-engine" > "$WORK/m5-tp.out" 2>&1 &
 SUP_M5_TP=$!
 for p in "$M5_STU_PORT" "$M5_MBP_PORT" "$M5_TP_PORT"; do
   for _ in $(seq 1 50); do
@@ -25022,7 +25024,7 @@ COMP_A_PORT=$((PORT + 250))
 COMP_B_PORT=$((PORT + 251))
 rm -rf "$WORK/comp-test"
 mkdir -p "$WORK/comp-test/models" "$WORK/comp-test/bin" \
-  "$WORK/comp-test/a-home/.jucee" "$WORK/comp-test/b-home/.jucee"
+  "$WORK/comp-test/a-home/.orchard" "$WORK/comp-test/b-home/.orchard"
 python3 - "$HERE" "$WORK/comp-test/models/stream-model.gguf" <<'PY'
 import sys
 sys.path.insert(0, sys.argv[1])
@@ -25034,31 +25036,31 @@ cat > "$WORK/comp-test/models.ini" <<EOF
 model = $WORK/comp-test/models/stream-model.gguf
 ctx = 8192
 EOF
-cat > "$WORK/comp-test/bin/jucee-engine" <<EOF
+cat > "$WORK/comp-test/bin/orchard-engine" <<EOF
 #!/bin/sh
 echo "\$@" > "$WORK/comp-test/argv"
 exec python3 "$HERE/legacy_server.py" "\$@"
 EOF
-cp "$WORK/comp-test/bin/jucee-engine" "$WORK/comp-test/bin/ds4"
-chmod +x "$WORK/comp-test/bin/jucee-engine" "$WORK/comp-test/bin/ds4"
+cp "$WORK/comp-test/bin/orchard-engine" "$WORK/comp-test/bin/ds4"
+chmod +x "$WORK/comp-test/bin/orchard-engine" "$WORK/comp-test/bin/ds4"
 HOME="$WORK/comp-test/a-home" \
-  JUCEE_TEST_HOST_MEMORY="274877906944 273631952896 6399501598 5368709120 266287972352" \
-  JUCEE_TEST_HOST_MTE=1 \
-  JUCEE_TEST_HOST_COMPRESSOR="4294967296" \
+  ORCHARD_TEST_HOST_MEMORY="274877906944 273631952896 6399501598 5368709120 266287972352" \
+  ORCHARD_TEST_HOST_MTE=1 \
+  ORCHARD_TEST_HOST_COMPRESSOR="4294967296" \
   "$BIN" --port "$COMP_A_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/comp-test/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/comp-test/models" \
   --registry "$WORK/comp-test/models.ini" --log "$WORK/comp-test/a.log" \
-  --self "$WORK/comp-test/bin/jucee-engine" > "$WORK/comp-test/a.out" 2>&1 &
+  --self "$WORK/comp-test/bin/orchard-engine" > "$WORK/comp-test/a.out" 2>&1 &
 SUP_COMP_A=$!
 HOME="$WORK/comp-test/b-home" \
-  JUCEE_TEST_HOST_MEMORY="274877906944 273631952896 6399501598 5368709120 266287972352" \
-  JUCEE_TEST_HOST_MTE=1 \
-  JUCEE_TEST_HOST_COMPRESSOR="4294967296" \
-  JUCEE_MEMORY_CEILING_IGNORE_COMPRESSOR=1 \
+  ORCHARD_TEST_HOST_MEMORY="274877906944 273631952896 6399501598 5368709120 266287972352" \
+  ORCHARD_TEST_HOST_MTE=1 \
+  ORCHARD_TEST_HOST_COMPRESSOR="4294967296" \
+  ORCHARD_MEMORY_CEILING_IGNORE_COMPRESSOR=1 \
   "$BIN" --port "$COMP_B_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/comp-test/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/comp-test/models" \
   --registry "$WORK/comp-test/models.ini" --log "$WORK/comp-test/b.log" \
-  --self "$WORK/comp-test/bin/jucee-engine" > "$WORK/comp-test/b.out" 2>&1 &
+  --self "$WORK/comp-test/bin/orchard-engine" > "$WORK/comp-test/b.out" 2>&1 &
 SUP_COMP_B=$!
 for p in "$COMP_A_PORT" "$COMP_B_PORT"; do
   for _ in $(seq 1 50); do
@@ -25174,14 +25176,14 @@ PY
 )
 kill "$SUP_COMP_A" "$SUP_COMP_B" 2>/dev/null; wait "$SUP_COMP_A" "$SUP_COMP_B" 2>/dev/null || true
 printf '%s\n' "$comp_out" | grep -q '^compressor_ceiling True ' \
-  && ok "memory_ceiling_bytes and MTE guardAvailable subtract idle VM compressor pages and honor JUCEE_MEMORY_CEILING_IGNORE_COMPRESSOR=1 rollback" \
-  || bad "memory_ceiling_bytes and MTE guardAvailable subtract idle VM compressor pages and honor JUCEE_MEMORY_CEILING_IGNORE_COMPRESSOR=1 rollback" "$comp_out"
+  && ok "memory_ceiling_bytes and MTE guardAvailable subtract idle VM compressor pages and honor ORCHARD_MEMORY_CEILING_IGNORE_COMPRESSOR=1 rollback" \
+  || bad "memory_ceiling_bytes and MTE guardAvailable subtract idle VM compressor pages and honor ORCHARD_MEMORY_CEILING_IGNORE_COMPRESSOR=1 rollback" "$comp_out"
 printf '%s\n' "$comp_out" | grep -q '^stream_mte_ceiling True ' \
-  && ok "SSD-streaming launch passes M5 MTE + compressor adjusted --memory-ceiling-bytes and unwired --kv-mem-ceiling-bytes to jucee-engine" \
-  || bad "SSD-streaming launch passes M5 MTE + compressor adjusted --memory-ceiling-bytes and unwired --kv-mem-ceiling-bytes to jucee-engine" "$comp_out"
+  && ok "SSD-streaming launch passes M5 MTE + compressor adjusted --memory-ceiling-bytes and unwired --kv-mem-ceiling-bytes to orchard-engine" \
+  || bad "SSD-streaming launch passes M5 MTE + compressor adjusted --memory-ceiling-bytes and unwired --kv-mem-ceiling-bytes to orchard-engine" "$comp_out"
 printf '%s\n' "$comp_out" | grep -q '^resident_mte_kv_ceiling True ' \
-  && ok "resident M5 MTE launch passes separate GPU --memory-ceiling-mb and unwired RAM --kv-mem-ceiling-mb to jucee-engine" \
-  || bad "resident M5 MTE launch passes separate GPU --memory-ceiling-mb and unwired RAM --kv-mem-ceiling-mb to jucee-engine" "$comp_out"
+  && ok "resident M5 MTE launch passes separate GPU --memory-ceiling-mb and unwired RAM --kv-mem-ceiling-mb to orchard-engine" \
+  || bad "resident M5 MTE launch passes separate GPU --memory-ceiling-mb and unwired RAM --kv-mem-ceiling-mb to orchard-engine" "$comp_out"
 
 echo "== split downloads step 1: content identity, multi-peer slice pull, and sliced tensor leaders =="
 SD_A_PORT=$((PORT + 260))
@@ -25190,7 +25192,7 @@ SD_C_PORT=$((PORT + 262))
 SD_DIR="$WORK/split-dl-s1"
 rm -rf "$SD_DIR"
 mkdir -p "$SD_DIR/a" "$SD_DIR/b" "$SD_DIR/c" "$SD_DIR/eng" \
-  "$SD_DIR/a-home/.jucee" "$SD_DIR/b-home/.jucee" "$SD_DIR/c-home/.jucee"
+  "$SD_DIR/a-home/.orchard" "$SD_DIR/b-home/.orchard" "$SD_DIR/c-home/.orchard"
 SD_ID="sha256:1111111111111111111111111111111111111111111111111111111111111111"
 SD_BAD_ID="sha256:2222222222222222222222222222222222222222222222222222222222222222"
 SD_H=$(python3 - "$HERE" "$SD_DIR" "$SD_ID" <<'PY'
@@ -25239,7 +25241,7 @@ write_slice(root / "b", [4, 5, 6, 7])
 print(h)
 PY
 )
-cat > "$SD_DIR/eng/jucee-engine" <<EOF
+cat > "$SD_DIR/eng/orchard-engine" <<EOF
 #!/usr/bin/env python3
 import json, os, signal, sys, time
 a = sys.argv[1:]
@@ -25273,7 +25275,7 @@ else:
 r = [[0, h, "header"]] + [[h + b * L, h + (b + 1) * L, str(b)] for b in blocks]
 print(json.dumps({"spans": 1, "size": t["size"], "tensor_data": h, "map": "tp", "ranges": r}))
 EOF
-chmod +x "$SD_DIR/eng/jucee-engine"; cp "$SD_DIR/eng/jucee-engine" "$SD_DIR/eng/ds4"
+chmod +x "$SD_DIR/eng/orchard-engine"; cp "$SD_DIR/eng/orchard-engine" "$SD_DIR/eng/ds4"
 cat > "$SD_DIR/a.ini" <<EOF
 [split]
 model = $SD_DIR/a/split.gguf
@@ -25289,34 +25291,34 @@ model = $SD_DIR/b/split.gguf
 ctx = 4096
 EOF
 : > "$SD_DIR/c.ini"
-cat > "$SD_DIR/a-home/.jucee/nodes.json" <<EOF
+cat > "$SD_DIR/a-home/.orchard/nodes.json" <<EOF
 [{"nodeId":"sd-b","name":"SD B","host":"127.0.0.1","port":$SD_B_PORT,"model":"","seenAt":0},
  {"nodeId":"sd-c","name":"SD C","host":"127.0.0.1","port":$SD_C_PORT,"model":"","seenAt":0}]
 EOF
-cat > "$SD_DIR/b-home/.jucee/nodes.json" <<EOF
+cat > "$SD_DIR/b-home/.orchard/nodes.json" <<EOF
 [{"nodeId":"sd-a","name":"SD A","host":"127.0.0.1","port":$SD_A_PORT,"model":"","seenAt":0},
  {"nodeId":"sd-c","name":"SD C","host":"127.0.0.1","port":$SD_C_PORT,"model":"","seenAt":0}]
 EOF
-cat > "$SD_DIR/c-home/.jucee/nodes.json" <<EOF
+cat > "$SD_DIR/c-home/.orchard/nodes.json" <<EOF
 [{"nodeId":"sd-a","name":"SD A","host":"127.0.0.1","port":$SD_A_PORT,"model":"","seenAt":0},
  {"nodeId":"sd-b","name":"SD B","host":"127.0.0.1","port":$SD_B_PORT,"model":"","seenAt":0}]
 EOF
-printf '{"nodeId":"sd-a","name":"SD A"}\n' > "$SD_DIR/a-home/.jucee/node.json"
-printf '{"nodeId":"sd-b","name":"SD B"}\n' > "$SD_DIR/b-home/.jucee/node.json"
-printf '{"nodeId":"sd-c","name":"SD C"}\n' > "$SD_DIR/c-home/.jucee/node.json"
+printf '{"nodeId":"sd-a","name":"SD A"}\n' > "$SD_DIR/a-home/.orchard/node.json"
+printf '{"nodeId":"sd-b","name":"SD B"}\n' > "$SD_DIR/b-home/.orchard/node.json"
+printf '{"nodeId":"sd-c","name":"SD C"}\n' > "$SD_DIR/c-home/.orchard/node.json"
 HOME="$SD_DIR/a-home" SD_ARGV_OUT="$SD_DIR/a.argv" "$BIN" --port "$SD_A_PORT" --host 127.0.0.1 --no-advertise \
-  --service "_ds4sd$PORT._tcp" --nodes-file "$SD_DIR/a-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$SD_DIR/a" --self "$SD_DIR/eng/jucee-engine" \
+  --service "_ds4sd$PORT._tcp" --nodes-file "$SD_DIR/a-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$SD_DIR/a" --self "$SD_DIR/eng/orchard-engine" \
   --registry "$SD_DIR/a.ini" --log "$SD_DIR/a.log" > "$SD_DIR/a.out" 2>&1 &
 SUP_SD_A=$!
 HOME="$SD_DIR/b-home" SD_ARGV_OUT="$SD_DIR/b.argv" "$BIN" --port "$SD_B_PORT" --host 127.0.0.1 --no-advertise \
-  --service "_ds4sd$PORT._tcp" --nodes-file "$SD_DIR/b-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$SD_DIR/b" --self "$SD_DIR/eng/jucee-engine" \
+  --service "_ds4sd$PORT._tcp" --nodes-file "$SD_DIR/b-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$SD_DIR/b" --self "$SD_DIR/eng/orchard-engine" \
   --registry "$SD_DIR/b.ini" --log "$SD_DIR/b.log" > "$SD_DIR/b.out" 2>&1 &
 SUP_SD_B=$!
 HOME="$SD_DIR/c-home" SD_ARGV_OUT="$SD_DIR/c.argv" "$BIN" --port "$SD_C_PORT" --host 127.0.0.1 --no-advertise \
-  --service "_ds4sd$PORT._tcp" --nodes-file "$SD_DIR/c-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$SD_DIR/c" --self "$SD_DIR/eng/jucee-engine" \
+  --service "_ds4sd$PORT._tcp" --nodes-file "$SD_DIR/c-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$SD_DIR/c" --self "$SD_DIR/eng/orchard-engine" \
   --registry "$SD_DIR/c.ini" --log "$SD_DIR/c.log" > "$SD_DIR/c.out" 2>&1 &
 SUP_SD_C=$!
 for p in "$SD_A_PORT" "$SD_B_PORT" "$SD_C_PORT"; do
@@ -25412,8 +25414,8 @@ sleep 1
 rm -f "$SD_DIR/a.argv" "$SD_DIR/b.argv" "$SD_DIR/c.argv"
 kill "$SUP_SD_C" 2>/dev/null; wait "$SUP_SD_C" 2>/dev/null || true
 HOME="$SD_DIR/c-home" SD_SPANS_MODE=replan SD_ARGV_OUT="$SD_DIR/c.argv" "$BIN" --port "$SD_C_PORT" --host 127.0.0.1 --no-advertise \
-  --service "_ds4sd$PORT._tcp" --nodes-file "$SD_DIR/c-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$SD_DIR/c" --self "$SD_DIR/eng/jucee-engine" \
+  --service "_ds4sd$PORT._tcp" --nodes-file "$SD_DIR/c-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$SD_DIR/c" --self "$SD_DIR/eng/orchard-engine" \
   --registry "$SD_DIR/c.ini" --log "$SD_DIR/c.log" > "$SD_DIR/c.out" 2>&1 &
 SUP_SD_C=$!
 for _ in $(seq 1 40); do
@@ -25455,8 +25457,8 @@ sleep 1
 kill "$SUP_SD_C" 2>/dev/null; wait "$SUP_SD_C" 2>/dev/null || true
 rm -f "$SD_DIR/c/split.gguf" "$SD_DIR/c/split.gguf.slice" "$SD_DIR/c/split.gguf.sent"
 HOME="$SD_DIR/c-home" SD_SPANS_MODE=missing SD_ARGV_OUT="$SD_DIR/c.argv" "$BIN" --port "$SD_C_PORT" --host 127.0.0.1 --no-advertise \
-  --service "_ds4sd$PORT._tcp" --nodes-file "$SD_DIR/c-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$SD_DIR/c" --self "$SD_DIR/eng/jucee-engine" \
+  --service "_ds4sd$PORT._tcp" --nodes-file "$SD_DIR/c-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$SD_DIR/c" --self "$SD_DIR/eng/orchard-engine" \
   --registry "$SD_DIR/c.ini" --log "$SD_DIR/c.log" > "$SD_DIR/c.out" 2>&1 &
 SUP_SD_C=$!
 for _ in $(seq 1 40); do
@@ -25485,7 +25487,7 @@ echo "== split downloads step 3: 1 GiB relay, sharded preflight, top-up, refusal
 S3_DIR="$WORK/split3"
 mkdir -p "$S3_DIR/hf/jucee/Tiny-GGUF/resolve/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" \
          "$S3_DIR/a" "$S3_DIR/b" "$S3_DIR/eng" \
-         "$S3_DIR/a-home/.jucee" "$S3_DIR/b-home/.jucee"
+         "$S3_DIR/a-home/.orchard" "$S3_DIR/b-home/.orchard"
 S3_HF_PORT=$((PORT + 221))
 S3_A_PORT=$((PORT + 222))
 S3_B_PORT=$((PORT + 223))
@@ -25648,7 +25650,7 @@ mkdir -p "$S3_DIR/eng/tools"
 cp "$HERE/../engine/gguf-tools/gguf_header.py" "$S3_DIR/eng/tools/gguf_header.py"
 chmod +x "$S3_DIR/eng/ds4"
 
-cat > "$S3_DIR/eng/jucee-engine" <<'PYEOF'
+cat > "$S3_DIR/eng/orchard-engine" <<'PYEOF'
 #!/usr/bin/env python3
 import http.server, json, os, socketserver, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "tools"))
@@ -25692,7 +25694,7 @@ socketserver.TCPServer.allow_reuse_address = True
 with socketserver.TCPServer(("127.0.0.1", port), H) as s:
     s.serve_forever()
 PYEOF
-chmod +x "$S3_DIR/eng/jucee-engine"
+chmod +x "$S3_DIR/eng/orchard-engine"
 
 cat > "$S3_DIR/downloader.sh" <<'SHEOF'
 #!/bin/sh
@@ -25713,32 +25715,32 @@ exit 0
 SHEOF
 chmod +x "$S3_DIR/downloader.sh"
 
-cat > "$S3_DIR/a-home/.jucee/nodes.json" <<JSONEOF
+cat > "$S3_DIR/a-home/.orchard/nodes.json" <<JSONEOF
 [{"nodeId":"s3-b","name":"Studio B","host":"127.0.0.1","port":$S3_B_PORT,"model":"","seenAt":0}]
 JSONEOF
-cat > "$S3_DIR/b-home/.jucee/nodes.json" <<JSONEOF
+cat > "$S3_DIR/b-home/.orchard/nodes.json" <<JSONEOF
 [{"nodeId":"s3-a","name":"Studio A","host":"127.0.0.1","port":$S3_A_PORT,"model":"","seenAt":0}]
 JSONEOF
-printf '{"nodeId":"s3-a","name":"Studio A"}\n' > "$S3_DIR/a-home/.jucee/node.json"
-printf '{"nodeId":"s3-b","name":"Studio B"}\n' > "$S3_DIR/b-home/.jucee/node.json"
+printf '{"nodeId":"s3-a","name":"Studio A"}\n' > "$S3_DIR/a-home/.orchard/node.json"
+printf '{"nodeId":"s3-b","name":"Studio B"}\n' > "$S3_DIR/b-home/.orchard/node.json"
 : > "$S3_DIR/a.ini"
 : > "$S3_DIR/b.ini"
 
-HOME="$S3_DIR/a-home" JUCEE_BLOCK_HASHES="$S3_DIR/block_hashes.json" \
-  JUCEE_HF_BASE_URL="http://127.0.0.1:$S3_HF_PORT" JUCEE_TEST_DISK_FREE=220000 \
+HOME="$S3_DIR/a-home" ORCHARD_BLOCK_HASHES="$S3_DIR/block_hashes.json" \
+  ORCHARD_HF_BASE_URL="http://127.0.0.1:$S3_HF_PORT" ORCHARD_TEST_DISK_FREE=220000 \
   "$BIN" --port "$S3_A_PORT" --host 127.0.0.1 --no-advertise --service "_ds4s3$PORT._tcp" \
-  --nodes-file "$S3_DIR/a-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --downloader "$S3_DIR/downloader.sh" \
-  --models-dir "$S3_DIR/a" --self "$S3_DIR/eng/jucee-engine" \
+  --nodes-file "$S3_DIR/a-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --downloader "$S3_DIR/downloader.sh" \
+  --models-dir "$S3_DIR/a" --self "$S3_DIR/eng/orchard-engine" \
   --registry "$S3_DIR/a.ini" --log "$S3_DIR/a.log" > "$S3_DIR/a.out" 2>&1 &
 SUP_S3_A=$!
 
-HOME="$S3_DIR/b-home" JUCEE_BLOCK_HASHES="$S3_DIR/block_hashes.json" \
-  JUCEE_HF_BASE_URL="http://127.0.0.1:$S3_HF_PORT" JUCEE_TEST_DISK_FREE=220000 \
+HOME="$S3_DIR/b-home" ORCHARD_BLOCK_HASHES="$S3_DIR/block_hashes.json" \
+  ORCHARD_HF_BASE_URL="http://127.0.0.1:$S3_HF_PORT" ORCHARD_TEST_DISK_FREE=220000 \
   "$BIN" --port "$S3_B_PORT" --host 127.0.0.1 --no-advertise --service "_ds4s3$PORT._tcp" \
-  --nodes-file "$S3_DIR/b-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --downloader "$S3_DIR/downloader.sh" \
-  --models-dir "$S3_DIR/b" --self "$S3_DIR/eng/jucee-engine" \
+  --nodes-file "$S3_DIR/b-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --downloader "$S3_DIR/downloader.sh" \
+  --models-dir "$S3_DIR/b" --self "$S3_DIR/eng/orchard-engine" \
   --registry "$S3_DIR/b.ini" --log "$S3_DIR/b.log" > "$S3_DIR/b.out" 2>&1 &
 SUP_S3_B=$!
 
@@ -25926,12 +25928,12 @@ s3_del=$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -X DELETE \
   || bad "DELETE /models/partials?file=...split deletes grouped partial across all participating Macs" "http=$s3_del"
 
 kill "$SUP_S3_B" 2>/dev/null; wait "$SUP_S3_B" 2>/dev/null || true
-HOME="$S3_DIR/b-home" JUCEE_BLOCK_HASHES="$S3_DIR/block_hashes.json" \
-  JUCEE_HF_BASE_URL="http://127.0.0.1:$S3_HF_PORT" JUCEE_TEST_DISK_FREE=10000000 \
+HOME="$S3_DIR/b-home" ORCHARD_BLOCK_HASHES="$S3_DIR/block_hashes.json" \
+  ORCHARD_HF_BASE_URL="http://127.0.0.1:$S3_HF_PORT" ORCHARD_TEST_DISK_FREE=10000000 \
   "$BIN" --port "$S3_B_PORT" --host 127.0.0.1 --no-advertise --service "_ds4s3$PORT._tcp" \
-  --nodes-file "$S3_DIR/b-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --downloader "$S3_DIR/downloader.sh" \
-  --models-dir "$S3_DIR/b" --self "$S3_DIR/eng/jucee-engine" \
+  --nodes-file "$S3_DIR/b-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --downloader "$S3_DIR/downloader.sh" \
+  --models-dir "$S3_DIR/b" --self "$S3_DIR/eng/orchard-engine" \
   --registry "$S3_DIR/b.ini" --log "$S3_DIR/b2.log" > "$S3_DIR/b2.out" 2>&1 &
 SUP_S3_B=$!
 for _ in $(seq 1 40); do
@@ -25954,7 +25956,7 @@ echo "== split downloads review fixes: safety, resume, handoff, locks, and layou
 RF_DIR="$WORK/split-review"
 mkdir -p "$RF_DIR/hf/jucee/Tiny-GGUF/resolve/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" \
          "$RF_DIR/a" "$RF_DIR/b" "$RF_DIR/c" "$RF_DIR/eng/tools" \
-         "$RF_DIR/a-home/.jucee" "$RF_DIR/b-home/.jucee" "$RF_DIR/c-home/.jucee"
+         "$RF_DIR/a-home/.orchard" "$RF_DIR/b-home/.orchard" "$RF_DIR/c-home/.orchard"
 RF_HF_PORT=$((PORT + 231))
 RF_A_PORT=$((PORT + 232))
 RF_B_PORT=$((PORT + 233))
@@ -25995,9 +25997,9 @@ fx.write_gguf(
     [("blk.1.weight", [32768], fx.F32_T, t1)],
 )
 
-c_joiner = repo / "engine/jucee-gguf-join"
+c_joiner = repo / "engine/orchard-gguf-join"
 if not c_joiner.exists():
-    subprocess.run(["make", "-C", str(repo / "engine"), "jucee-gguf-join"], check=True)
+    subprocess.run(["make", "-C", str(repo / "engine"), "orchard-gguf-join"], check=True)
 subprocess.run([str(c_joiner), str(s1), str(root / "c-joined-ref.gguf")], check=True)
 
 m_single = gbh.build_fixture_manifest("rf-single", "jucee/Tiny-GGUF", rev, "rf-single.gguf", 65536, [single_path], None)
@@ -26090,7 +26092,7 @@ if "--print-spans" in args:
 sys.exit(0)
 PYEOF
 chmod +x "$RF_DIR/eng/ds4"
-cat > "$RF_DIR/eng/jucee-engine" <<'PYEOF'
+cat > "$RF_DIR/eng/orchard-engine" <<'PYEOF'
 #!/usr/bin/env python3
 import http.server, json, os, socketserver, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "tools"))
@@ -26135,7 +26137,7 @@ class H(http.server.BaseHTTPRequestHandler):
 socketserver.TCPServer.allow_reuse_address = True
 with socketserver.TCPServer(("127.0.0.1", port), H) as s: s.serve_forever()
 PYEOF
-chmod +x "$RF_DIR/eng/jucee-engine"
+chmod +x "$RF_DIR/eng/orchard-engine"
 
 cat > "$RF_DIR/downloader.sh" <<'SHEOF'
 #!/bin/sh
@@ -26164,45 +26166,45 @@ exit 0
 SHEOF
 chmod +x "$RF_DIR/downloader.sh"
 
-cat > "$RF_DIR/a-home/.jucee/nodes.json" <<JSONEOF
+cat > "$RF_DIR/a-home/.orchard/nodes.json" <<JSONEOF
 [{"nodeId":"rf-b","name":"Studio B","host":"127.0.0.1","port":$RF_B_PORT,"model":"","seenAt":0},
  {"nodeId":"rf-c","name":"Studio C","host":"127.0.0.1","port":$RF_C_PORT,"model":"","seenAt":0}]
 JSONEOF
-cat > "$RF_DIR/b-home/.jucee/nodes.json" <<JSONEOF
+cat > "$RF_DIR/b-home/.orchard/nodes.json" <<JSONEOF
 [{"nodeId":"rf-a","name":"Studio A","host":"127.0.0.1","port":$RF_A_PORT,"model":"","seenAt":0},
  {"nodeId":"rf-c","name":"Studio C","host":"127.0.0.1","port":$RF_C_PORT,"model":"","seenAt":0}]
 JSONEOF
-cat > "$RF_DIR/c-home/.jucee/nodes.json" <<JSONEOF
+cat > "$RF_DIR/c-home/.orchard/nodes.json" <<JSONEOF
 [{"nodeId":"rf-a","name":"Studio A","host":"127.0.0.1","port":$RF_A_PORT,"model":"","seenAt":0},
  {"nodeId":"rf-b","name":"Studio B","host":"127.0.0.1","port":$RF_B_PORT,"model":"","seenAt":0}]
 JSONEOF
-printf '{"nodeId":"rf-a","name":"Studio A"}\n' > "$RF_DIR/a-home/.jucee/node.json"
-printf '{"nodeId":"rf-b","name":"Studio B"}\n' > "$RF_DIR/b-home/.jucee/node.json"
-printf '{"nodeId":"rf-c","name":"Studio C"}\n' > "$RF_DIR/c-home/.jucee/node.json"
+printf '{"nodeId":"rf-a","name":"Studio A"}\n' > "$RF_DIR/a-home/.orchard/node.json"
+printf '{"nodeId":"rf-b","name":"Studio B"}\n' > "$RF_DIR/b-home/.orchard/node.json"
+printf '{"nodeId":"rf-c","name":"Studio C"}\n' > "$RF_DIR/c-home/.orchard/node.json"
 : > "$RF_DIR/a.ini"; : > "$RF_DIR/b.ini"; : > "$RF_DIR/c.ini"
 
-HOME="$RF_DIR/a-home" JUCEE_BLOCK_HASHES="$RF_DIR/block_hashes.json" \
-  JUCEE_HF_BASE_URL="http://127.0.0.1:$RF_HF_PORT" JUCEE_TEST_DISK_FREE=220000 \
+HOME="$RF_DIR/a-home" ORCHARD_BLOCK_HASHES="$RF_DIR/block_hashes.json" \
+  ORCHARD_HF_BASE_URL="http://127.0.0.1:$RF_HF_PORT" ORCHARD_TEST_DISK_FREE=220000 \
   "$BIN" --port "$RF_A_PORT" --host 127.0.0.1 --no-advertise --service "_ds4rf$PORT._tcp" \
-  --nodes-file "$RF_DIR/a-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --downloader "$RF_DIR/downloader.sh" \
-  --models-dir "$RF_DIR/a" --self "$RF_DIR/eng/jucee-engine" \
+  --nodes-file "$RF_DIR/a-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --downloader "$RF_DIR/downloader.sh" \
+  --models-dir "$RF_DIR/a" --self "$RF_DIR/eng/orchard-engine" \
   --registry "$RF_DIR/a.ini" --log "$RF_DIR/a-home/a.log" > "$RF_DIR/a.out" 2>&1 &
 SUP_RF_A=$!
-HOME="$RF_DIR/b-home" JUCEE_BLOCK_HASHES="$RF_DIR/block_hashes.json" \
-  JUCEE_HF_BASE_URL="http://127.0.0.1:$RF_HF_PORT" JUCEE_TEST_DISK_FREE=220000 \
+HOME="$RF_DIR/b-home" ORCHARD_BLOCK_HASHES="$RF_DIR/block_hashes.json" \
+  ORCHARD_HF_BASE_URL="http://127.0.0.1:$RF_HF_PORT" ORCHARD_TEST_DISK_FREE=220000 \
   "$BIN" --port "$RF_B_PORT" --host 127.0.0.1 --no-advertise --service "_ds4rf$PORT._tcp" \
-  --nodes-file "$RF_DIR/b-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --downloader "$RF_DIR/downloader.sh" \
-  --models-dir "$RF_DIR/b" --self "$RF_DIR/eng/jucee-engine" \
+  --nodes-file "$RF_DIR/b-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --downloader "$RF_DIR/downloader.sh" \
+  --models-dir "$RF_DIR/b" --self "$RF_DIR/eng/orchard-engine" \
   --registry "$RF_DIR/b.ini" --log "$RF_DIR/b-home/b.log" > "$RF_DIR/b.out" 2>&1 &
 SUP_RF_B=$!
-HOME="$RF_DIR/c-home" JUCEE_BLOCK_HASHES="$RF_DIR/block_hashes.json" \
-  JUCEE_HF_BASE_URL="http://127.0.0.1:$RF_HF_PORT" JUCEE_TEST_DISK_FREE=220000 \
+HOME="$RF_DIR/c-home" ORCHARD_BLOCK_HASHES="$RF_DIR/block_hashes.json" \
+  ORCHARD_HF_BASE_URL="http://127.0.0.1:$RF_HF_PORT" ORCHARD_TEST_DISK_FREE=220000 \
   "$BIN" --port "$RF_C_PORT" --host 127.0.0.1 --no-advertise --service "_ds4rf$PORT._tcp" \
-  --nodes-file "$RF_DIR/c-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --downloader "$RF_DIR/downloader.sh" \
-  --models-dir "$RF_DIR/c" --self "$RF_DIR/eng/jucee-engine" \
+  --nodes-file "$RF_DIR/c-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --downloader "$RF_DIR/downloader.sh" \
+  --models-dir "$RF_DIR/c" --self "$RF_DIR/eng/orchard-engine" \
   --registry "$RF_DIR/c.ini" --log "$RF_DIR/c-home/c.log" > "$RF_DIR/c.out" 2>&1 &
 SUP_RF_C=$!
 
@@ -26312,8 +26314,8 @@ print("OK")
 PYEOF
 )
 [ "$rf_ex_start" = "202" ] && printf '%s' "$rf_ex_dl" | grep -q '"state":"complete"' && [ "$rf_ex_ok" = "OK" ] \
-  && ok "excluded relay owns nothing (self_idx=-1) and sharded layout matches C jucee-gguf-join byte-for-byte" \
-  || bad "excluded relay owns nothing (self_idx=-1) and sharded layout matches C jucee-gguf-join byte-for-byte" "http=$rf_ex_start dl=$rf_ex_dl ok=$rf_ex_ok"
+  && ok "excluded relay owns nothing (self_idx=-1) and sharded layout matches C orchard-gguf-join byte-for-byte" \
+  || bad "excluded relay owns nothing (self_idx=-1) and sharded layout matches C orchard-gguf-join byte-for-byte" "http=$rf_ex_start dl=$rf_ex_dl ok=$rf_ex_ok"
 
 rf_cache_b=$(curl -s --noproxy '*' "http://127.0.0.1:$RF_B_PORT/supervisor" | python3 -c 'import json,sys; print(json.load(sys.stdin)["host"].get("modelsSliceCacheBytes",-1))')
 [ "$rf_cache_b" = "0" ] \
@@ -26353,12 +26355,12 @@ rm -f "$RF_DIR/a/rf-sharded.gguf.split.json"
 
 kill "$SUP_RF_B" 2>/dev/null; wait "$SUP_RF_B" 2>/dev/null || true
 touch "$RF_DIR/b/slow-remote"
-HOME="$RF_DIR/b-home" JUCEE_BLOCK_HASHES="$RF_DIR/block_hashes.json" \
-  JUCEE_HF_BASE_URL="http://127.0.0.1:$RF_HF_PORT" JUCEE_TEST_DISK_FREE=10000000 \
+HOME="$RF_DIR/b-home" ORCHARD_BLOCK_HASHES="$RF_DIR/block_hashes.json" \
+  ORCHARD_HF_BASE_URL="http://127.0.0.1:$RF_HF_PORT" ORCHARD_TEST_DISK_FREE=10000000 \
   "$BIN" --port "$RF_B_PORT" --host 127.0.0.1 --no-advertise --service "_ds4rf$PORT._tcp" \
-  --nodes-file "$RF_DIR/b-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --downloader "$RF_DIR/downloader.sh" \
-  --models-dir "$RF_DIR/b" --self "$RF_DIR/eng/jucee-engine" \
+  --nodes-file "$RF_DIR/b-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --downloader "$RF_DIR/downloader.sh" \
+  --models-dir "$RF_DIR/b" --self "$RF_DIR/eng/orchard-engine" \
   --registry "$RF_DIR/b.ini" --log "$RF_DIR/b-home/b2.log" > "$RF_DIR/b2.out" 2>&1 &
 SUP_RF_B=$!
 for _ in $(seq 1 40); do
@@ -26642,7 +26644,7 @@ echo "== split downloads step 3 pre-run safety fixes =="
 S7_DIR="$WORK/split-s7"
 mkdir -p "$S7_DIR/hf/jucee/Tiny-GGUF/resolve/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" \
          "$S7_DIR/a" "$S7_DIR/b" "$S7_DIR/eng/tools" \
-         "$S7_DIR/a-home/.jucee" "$S7_DIR/b-home/.jucee"
+         "$S7_DIR/a-home/.orchard" "$S7_DIR/b-home/.orchard"
 S7_HF_PORT=$((PORT + 241))
 S7_A_PORT=$((PORT + 242))
 S7_B_PORT=$((PORT + 243))
@@ -26784,7 +26786,7 @@ if "--print-spans" in args:
 sys.exit(0)
 PYEOF
 chmod +x "$S7_DIR/eng/ds4"
-cat > "$S7_DIR/eng/jucee-engine" <<'PYEOF'
+cat > "$S7_DIR/eng/orchard-engine" <<'PYEOF'
 #!/usr/bin/env python3
 import http.server, json, os, socketserver, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "tools"))
@@ -26845,7 +26847,7 @@ class H(http.server.BaseHTTPRequestHandler):
 socketserver.TCPServer.allow_reuse_address = True
 with socketserver.TCPServer(("127.0.0.1", port), H) as s: s.serve_forever()
 PYEOF
-chmod +x "$S7_DIR/eng/jucee-engine"
+chmod +x "$S7_DIR/eng/orchard-engine"
 
 cat > "$S7_DIR/downloader.sh" <<'SHEOF'
 #!/bin/sh
@@ -26929,31 +26931,31 @@ S(("127.0.0.1", port), H).serve_forever()
 PYEOF
 S7_HF_PID=$!
 
-cat > "$S7_DIR/a-home/.jucee/nodes.json" <<JSONEOF
+cat > "$S7_DIR/a-home/.orchard/nodes.json" <<JSONEOF
 [{"nodeId":"s7-b","name":"Studio B","host":"127.0.0.1","port":$S7_B_PORT,"model":"","seenAt":0}]
 JSONEOF
-cat > "$S7_DIR/b-home/.jucee/nodes.json" <<JSONEOF
+cat > "$S7_DIR/b-home/.orchard/nodes.json" <<JSONEOF
 [{"nodeId":"s7-a","name":"Studio A","host":"127.0.0.1","port":$S7_A_PORT,"model":"","seenAt":0}]
 JSONEOF
-printf '{"nodeId":"s7-a","name":"Studio A"}\n' > "$S7_DIR/a-home/.jucee/node.json"
-printf '{"nodeId":"s7-b","name":"Studio B"}\n' > "$S7_DIR/b-home/.jucee/node.json"
+printf '{"nodeId":"s7-a","name":"Studio A"}\n' > "$S7_DIR/a-home/.orchard/node.json"
+printf '{"nodeId":"s7-b","name":"Studio B"}\n' > "$S7_DIR/b-home/.orchard/node.json"
 printf '[s7-other]\nmodel = %s/a/s7-other.gguf\nctx = 4096\n\n[s7-topup]\nmodel = %s/a/s7-topup.gguf\nctx = 4096\n\n[s7-bigread]\nmodel = %s/a/s7-bigread.gguf\nctx = 4096\n' "$S7_DIR" "$S7_DIR" "$S7_DIR" > "$S7_DIR/a.ini"
 : > "$S7_DIR/b.ini"
 
-HOME="$S7_DIR/a-home" JUCEE_BLOCK_HASHES="$S7_DIR/block_hashes.json" \
-  JUCEE_HF_BASE_URL="http://127.0.0.1:$S7_HF_PORT" JUCEE_TEST_DISK_FREE=2000000 \
+HOME="$S7_DIR/a-home" ORCHARD_BLOCK_HASHES="$S7_DIR/block_hashes.json" \
+  ORCHARD_HF_BASE_URL="http://127.0.0.1:$S7_HF_PORT" ORCHARD_TEST_DISK_FREE=2000000 \
   "$BIN" --port "$S7_A_PORT" --host 127.0.0.1 --no-advertise --service "_ds4s7$PORT._tcp" \
-  --nodes-file "$S7_DIR/a-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --downloader "$S7_DIR/downloader.sh" \
-  --models-dir "$S7_DIR/a" --self "$S7_DIR/eng/jucee-engine" \
+  --nodes-file "$S7_DIR/a-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --downloader "$S7_DIR/downloader.sh" \
+  --models-dir "$S7_DIR/a" --self "$S7_DIR/eng/orchard-engine" \
   --registry "$S7_DIR/a.ini" --log "$S7_DIR/a.log" > "$S7_DIR/a.out" 2>&1 &
 SUP_S7_A=$!
-HOME="$S7_DIR/b-home" JUCEE_BLOCK_HASHES="$S7_DIR/block_hashes.json" \
-  JUCEE_HF_BASE_URL="http://127.0.0.1:$S7_HF_PORT" JUCEE_TEST_DISK_FREE=2000000 \
+HOME="$S7_DIR/b-home" ORCHARD_BLOCK_HASHES="$S7_DIR/block_hashes.json" \
+  ORCHARD_HF_BASE_URL="http://127.0.0.1:$S7_HF_PORT" ORCHARD_TEST_DISK_FREE=2000000 \
   "$BIN" --port "$S7_B_PORT" --host 127.0.0.1 --no-advertise --service "_ds4s7$PORT._tcp" \
-  --nodes-file "$S7_DIR/b-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --downloader "$S7_DIR/downloader.sh" \
-  --models-dir "$S7_DIR/b" --self "$S7_DIR/eng/jucee-engine" \
+  --nodes-file "$S7_DIR/b-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --downloader "$S7_DIR/downloader.sh" \
+  --models-dir "$S7_DIR/b" --self "$S7_DIR/eng/orchard-engine" \
   --registry "$S7_DIR/b.ini" --log "$S7_DIR/b.log" > "$S7_DIR/b.out" 2>&1 &
 SUP_S7_B=$!
 for p in "$S7_A_PORT" "$S7_B_PORT"; do
@@ -27506,12 +27508,12 @@ kill "$SUP_S7_B" 2>/dev/null; wait "$SUP_S7_B" 2>/dev/null || true
 SUP_S7_B=
 rm -f "$S7_DIR/a/s7-single.gguf" "$S7_DIR/a/s7-single.gguf.slice" "$S7_DIR/a/s7-single.gguf.split.json" \
       "$S7_DIR/b/s7-single.gguf" "$S7_DIR/b/s7-single.gguf.slice" "$S7_DIR/b/s7-single.gguf.split.json"
-HOME="$S7_DIR/b-home" JUCEE_BLOCK_HASHES="$S7_DIR/block_hashes.json" \
-  JUCEE_HF_BASE_URL="http://127.0.0.1:$S7_HF_PORT" JUCEE_TEST_DISK_FREE=2000000 \
+HOME="$S7_DIR/b-home" ORCHARD_BLOCK_HASHES="$S7_DIR/block_hashes.json" \
+  ORCHARD_HF_BASE_URL="http://127.0.0.1:$S7_HF_PORT" ORCHARD_TEST_DISK_FREE=2000000 \
   "$BIN" --port "$S7_B_PORT" --host 127.0.0.1 --no-advertise --service "_ds4s7$PORT._tcp" \
-  --nodes-file "$S7_DIR/b-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --downloader "$S7_DIR/downloader.sh" \
-  --models-dir "$S7_DIR/b" --self "$S7_DIR/eng/jucee-engine" \
+  --nodes-file "$S7_DIR/b-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --downloader "$S7_DIR/downloader.sh" \
+  --models-dir "$S7_DIR/b" --self "$S7_DIR/eng/orchard-engine" \
   --registry "$S7_DIR/b.ini" --log "$S7_DIR/b.log" > "$S7_DIR/b-out" 2>&1 &
 SUP_S7_B=$!
 for _ in $(seq 1 40); do
@@ -27838,11 +27840,11 @@ PYEOF
 
 S7_BUD_PORT=$((S7_B_PORT + 4))
 S7_BUD_B_PORT=$((S7_B_PORT + 5))
-mkdir -p "$S7_DIR/bud-a" "$S7_DIR/bud-b" "$S7_DIR/bud-a-home/.jucee" "$S7_DIR/bud-b-home/.jucee"
-printf '{"nodeId":"s7-buda","name":"Bud A"}\n' > "$S7_DIR/bud-a-home/.jucee/node.json"
-printf '{"nodeId":"s7-budb","name":"Bud B"}\n' > "$S7_DIR/bud-b-home/.jucee/node.json"
-printf '[{"nodeId":"s7-budb","name":"Bud B","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$S7_BUD_B_PORT" > "$S7_DIR/bud-a-home/.jucee/nodes.json"
-printf '[{"nodeId":"s7-buda","name":"Bud A","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$S7_BUD_PORT" > "$S7_DIR/bud-b-home/.jucee/nodes.json"
+mkdir -p "$S7_DIR/bud-a" "$S7_DIR/bud-b" "$S7_DIR/bud-a-home/.orchard" "$S7_DIR/bud-b-home/.orchard"
+printf '{"nodeId":"s7-buda","name":"Bud A"}\n' > "$S7_DIR/bud-a-home/.orchard/node.json"
+printf '{"nodeId":"s7-budb","name":"Bud B"}\n' > "$S7_DIR/bud-b-home/.orchard/node.json"
+printf '[{"nodeId":"s7-budb","name":"Bud B","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$S7_BUD_B_PORT" > "$S7_DIR/bud-a-home/.orchard/nodes.json"
+printf '[{"nodeId":"s7-buda","name":"Bud A","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$S7_BUD_PORT" > "$S7_DIR/bud-b-home/.orchard/nodes.json"
 python3 - "$S7_DIR" "$HERE" <<'PYEOF'
 import hashlib, json, pathlib, shutil, sys
 root = pathlib.Path(sys.argv[1])
@@ -27850,7 +27852,7 @@ here = pathlib.Path(sys.argv[2])
 doc = json.loads((root / "block_hashes.json").read_text())
 sh = doc["targets"]["s7-sharded"]
 sh_id = "sha256:" + hashlib.sha256(
-    ("jucee-split-v1\n" + "".join(a["sha256"] + "\n" for a in sh["artifacts"]) + f"size:{sh['joinedBytes']}\n").encode()
+    ("orchard-split-v1\n" + "".join(a["sha256"] + "\n" for a in sh["artifacts"]) + f"size:{sh['joinedBytes']}\n").encode()
 ).hexdigest()
 p_sh = root / "bud-a/s7-sharded.gguf"
 sh1_raw = (root / "hf/jucee/Tiny-GGUF/resolve" / ("a" * 40) / "s7-sharded-00001-of-00002.gguf").read_bytes()
@@ -27903,23 +27905,23 @@ g_id = "sha256:" + "9" * 64
     f"[s7-glm-pin]\nmodel = {gp_b}\nctx = 8192\ntp_follow = true\n"
 )
 PYEOF
-HOME="$S7_DIR/bud-a-home" JUCEE_BLOCK_HASHES="$S7_DIR/block_hashes.json" \
-  JUCEE_HF_BASE_URL="http://127.0.0.1:$S7_HF_PORT" JUCEE_TEST_DISK_FREE=2000000 \
-  JUCEE_TEST_TOPUP_HDR_SECS=4 JUCEE_TEST_TOPUP_WORK_SECS=2 JUCEE_TEST_TOPUP_WAIT_SECS=4 \
+HOME="$S7_DIR/bud-a-home" ORCHARD_BLOCK_HASHES="$S7_DIR/block_hashes.json" \
+  ORCHARD_HF_BASE_URL="http://127.0.0.1:$S7_HF_PORT" ORCHARD_TEST_DISK_FREE=2000000 \
+  ORCHARD_TEST_TOPUP_HDR_SECS=4 ORCHARD_TEST_TOPUP_WORK_SECS=2 ORCHARD_TEST_TOPUP_WAIT_SECS=4 \
   "$BIN" --port "$S7_BUD_PORT" --host 127.0.0.1 --no-advertise --service "_ds4s7b$PORT._tcp" \
-  --nodes-file "$S7_DIR/bud-a-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --downloader "$S7_DIR/downloader.sh" \
-  --models-dir "$S7_DIR/bud-a" --self "$S7_DIR/eng/jucee-engine" \
+  --nodes-file "$S7_DIR/bud-a-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --downloader "$S7_DIR/downloader.sh" \
+  --models-dir "$S7_DIR/bud-a" --self "$S7_DIR/eng/orchard-engine" \
   --registry "$S7_DIR/bud-a.ini" --log "$S7_DIR/bud-a.log" > "$S7_DIR/bud-a.out" 2>&1 &
 SUP_S7_BUDA=$!
-HOME="$S7_DIR/bud-b-home" JUCEE_BLOCK_HASHES="$S7_DIR/block_hashes.json" \
-  JUCEE_HF_BASE_URL="http://127.0.0.1:$S7_HF_PORT" JUCEE_TEST_DISK_FREE=2000000 \
-  JUCEE_TEST_HOST_MEMORY="34359738368 34359738368 4294967296 4294967296 25769803776" \
-  JUCEE_TEST_TOPUP_WORK_SECS=2 JUCEE_TEST_TOPUP_WAIT_SECS=4 \
+HOME="$S7_DIR/bud-b-home" ORCHARD_BLOCK_HASHES="$S7_DIR/block_hashes.json" \
+  ORCHARD_HF_BASE_URL="http://127.0.0.1:$S7_HF_PORT" ORCHARD_TEST_DISK_FREE=2000000 \
+  ORCHARD_TEST_HOST_MEMORY="34359738368 34359738368 4294967296 4294967296 25769803776" \
+  ORCHARD_TEST_TOPUP_WORK_SECS=2 ORCHARD_TEST_TOPUP_WAIT_SECS=4 \
   "$BIN" --port "$S7_BUD_B_PORT" --host 127.0.0.1 --no-advertise --service "_ds4s7b$PORT._tcp" \
-  --nodes-file "$S7_DIR/bud-b-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --downloader "$S7_DIR/downloader.sh" \
-  --models-dir "$S7_DIR/bud-b" --self "$S7_DIR/eng/jucee-engine" \
+  --nodes-file "$S7_DIR/bud-b-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --downloader "$S7_DIR/downloader.sh" \
+  --models-dir "$S7_DIR/bud-b" --self "$S7_DIR/eng/orchard-engine" \
   --registry "$S7_DIR/bud-b.ini" --log "$S7_DIR/bud-b.log" > "$S7_DIR/bud-b.out" 2>&1 &
 SUP_S7_BUDB=$!
 for p in "$S7_BUD_PORT" "$S7_BUD_B_PORT"; do
@@ -28017,10 +28019,10 @@ kill "$SUP_S7_BUDA" "$SUP_S7_BUDB" 2>/dev/null; wait "$SUP_S7_BUDA" "$SUP_S7_BUD
   || bad "multi-shard header top-up enforces remaining shared budget under 60 s instead of resetting curl to 580 s" "http=$s7_hdr_code ms=$s7_hdr_ms bytes=$(wc -c < "$S7_DIR/hdr-bud.json" | tr -d ' ')"
 
 S7_SOLO_PORT=$((S7_B_PORT + 2))
-mkdir -p "$S7_DIR/solo" "$S7_DIR/home-solo/.jucee"
+mkdir -p "$S7_DIR/solo" "$S7_DIR/home-solo/.orchard"
 : > "$S7_DIR/solo.ini"
 printf '[]\n' > "$S7_DIR/nodes-solo.json"
-printf '{"nodeId":"s7-solo","name":"Solo Mac"}\n' > "$S7_DIR/home-solo/.jucee/node.json"
+printf '{"nodeId":"s7-solo","name":"Solo Mac"}\n' > "$S7_DIR/home-solo/.orchard/node.json"
 cat > "$S7_DIR/solo-dl.sh" <<'SHEOF'
 #!/bin/sh
 if [ "$1" = "--list-tsv" ]; then
@@ -28038,12 +28040,12 @@ json.dump({"version":1,"blockBytes":1073741824,"targets":{
     "s7-big-split":{"repo":"jucee/Tiny-GGUF","revision":"a"*40,"output":"s7-big-split.gguf","artifacts":[{"remote":"s7-big-split.gguf","bytes":2147483648,"sha256":"1"*64,"blocks":["2"*64,"3"*64]}]}
 }}, open(sys.argv[1],"w"))
 PYEOF
-HOME="$S7_DIR/home-solo" JUCEE_TEST_DISK_FREE=1073741824 \
-  JUCEE_BLOCK_HASHES="$S7_DIR/solo-bh.json" \
+HOME="$S7_DIR/home-solo" ORCHARD_TEST_DISK_FREE=1073741824 \
+  ORCHARD_BLOCK_HASHES="$S7_DIR/solo-bh.json" \
   "$BIN" --port "$S7_SOLO_PORT" --host 127.0.0.1 --no-peers --allow-control \
   --models-dir "$S7_DIR/solo" --registry "$S7_DIR/solo.ini" --log "$S7_DIR/solo.log" \
   --nodes-file "$S7_DIR/nodes-solo.json" --downloader "$S7_DIR/solo-dl.sh" \
-  --self "$S7_DIR/eng/jucee-engine" > "$S7_DIR/solo-out" 2>&1 &
+  --self "$S7_DIR/eng/orchard-engine" > "$S7_DIR/solo-out" 2>&1 &
 SUP_S7_SOLO=$!
 for _ in $(seq 1 40); do
   curl -sf --noproxy '*' "http://127.0.0.1:$S7_SOLO_PORT/health" >/dev/null && break
@@ -28080,7 +28082,7 @@ kill "$SUP_S7_A" "$SUP_S7_B" "$S7_HF_PID" 2>/dev/null; SUP_S7_A=; SUP_S7_B=; S7_
 echo "== pipeline SSD streaming on sliced models =="
 PS_PORT=$((PORT + 260)); PS_B_PORT=$((PORT + 261)); PS_W_PORT=$((PORT + 262))
 PS_DIR="$WORK/pipe-stream-slice"
-mkdir -p "$PS_DIR/a" "$PS_DIR/b" "$PS_DIR/eng/tools" "$PS_DIR/a-home/.jucee" "$PS_DIR/b-home/.jucee"
+mkdir -p "$PS_DIR/a" "$PS_DIR/b" "$PS_DIR/eng/tools" "$PS_DIR/a-home/.orchard" "$PS_DIR/b-home/.orchard"
 cp "$HERE/../engine/gguf-tools/gguf_header.py" "$PS_DIR/eng/tools/gguf_header.py"
 
 python3 - "$PS_DIR" <<'PYEOF'
@@ -28169,7 +28171,7 @@ with open(log_path, "w") as f: f.write(json.dumps(args))
 while True: time.sleep(0.5)
 PYEOF
 chmod +x "$PS_DIR/eng/ds4"
-cat > "$PS_DIR/eng/jucee-engine" <<'PYEOF'
+cat > "$PS_DIR/eng/orchard-engine" <<'PYEOF'
 #!/usr/bin/env python3
 import http.server, json, os, socketserver, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "tools"))
@@ -28207,7 +28209,7 @@ class H(http.server.BaseHTTPRequestHandler):
 socketserver.TCPServer.allow_reuse_address = True
 socketserver.TCPServer(("127.0.0.1", port), H).serve_forever()
 PYEOF
-chmod +x "$PS_DIR/eng/jucee-engine"
+chmod +x "$PS_DIR/eng/orchard-engine"
 
 cat > "$PS_DIR/a/models.ini" <<EOF
 [split-glm]
@@ -28229,26 +28231,26 @@ model = $PS_DIR/b/split-glm.gguf
 ctx = 8192
 EOF
 
-cat > "$PS_DIR/a-home/.jucee/nodes.json" <<JSONEOF
+cat > "$PS_DIR/a-home/.orchard/nodes.json" <<JSONEOF
 [{"nodeId":"ps-b","name":"Mac B","host":"127.0.0.1","port":$PS_B_PORT,"model":"","seenAt":0}]
 JSONEOF
-cat > "$PS_DIR/b-home/.jucee/nodes.json" <<JSONEOF
+cat > "$PS_DIR/b-home/.orchard/nodes.json" <<JSONEOF
 [{"nodeId":"ps-a","name":"Mac A","host":"127.0.0.1","port":$PS_PORT,"model":"","seenAt":0}]
 JSONEOF
-printf '{"nodeId":"ps-a","name":"Mac A"}\n' > "$PS_DIR/a-home/.jucee/node.json"
-printf '{"nodeId":"ps-b","name":"Mac B"}\n' > "$PS_DIR/b-home/.jucee/node.json"
+printf '{"nodeId":"ps-a","name":"Mac A"}\n' > "$PS_DIR/a-home/.orchard/node.json"
+printf '{"nodeId":"ps-b","name":"Mac B"}\n' > "$PS_DIR/b-home/.orchard/node.json"
 
 HOME="$PS_DIR/a-home" "$BIN" --port "$PS_PORT" --host 127.0.0.1 --no-advertise --service "_ds4ps$PORT._tcp" \
-  --nodes-file "$PS_DIR/a-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$PS_DIR/a" \
+  --nodes-file "$PS_DIR/a-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$PS_DIR/a" \
   --registry "$PS_DIR/a/models.ini" --log "$PS_DIR/a.log" \
-  --self "$PS_DIR/eng/jucee-engine" > "$PS_DIR/a.out" 2>&1 &
+  --self "$PS_DIR/eng/orchard-engine" > "$PS_DIR/a.out" 2>&1 &
 SUP_PS_A=$!
 HOME="$PS_DIR/b-home" "$BIN" --port "$PS_B_PORT" --host 127.0.0.1 --no-advertise --service "_ds4ps$PORT._tcp" \
-  --nodes-file "$PS_DIR/b-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$PS_DIR/b" \
+  --nodes-file "$PS_DIR/b-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$PS_DIR/b" \
   --registry "$PS_DIR/b/models.ini" --log "$PS_DIR/b.log" \
-  --self "$PS_DIR/eng/jucee-engine" > "$PS_DIR/b.out" 2>&1 &
+  --self "$PS_DIR/eng/orchard-engine" > "$PS_DIR/b.out" 2>&1 &
 SUP_PS_B=$!
 for _ in $(seq 1 50); do
   curl -s --noproxy '*' -o /dev/null "http://127.0.0.1:$PS_PORT/health" \
@@ -28302,7 +28304,7 @@ def make_world(model_row, self_free=120 * gib, peer_free=120 * gib, self_mem=128
              "probe": {"answered": True, "supervisor": {"role": "supervisor", "host": {"memoryPhysicalBytes": self_mem,
                        "gpuBudgetBytes": int(self_mem * 0.85), "memoryCeilingBytes": int(self_mem * 0.8),
                        "modelsDiskFreeBytes": self_free, "interfaces": tb_a}}}},
-            {"name": "Mac B", "nodeId": "node-b", "host": "10.0.0.2", "port": 47291, "self": False,
+            {"name": "Mac B", "nodeId": "node-b", "host": "10.0.0.2", "port": 47300, "self": False,
              "probe": {"answered": True, "supervisor": {
                  "role": "supervisor",
                  "slicedHere": [model_row["id"]] if peer_sliced else [],
@@ -28504,7 +28506,7 @@ kill "$SUP_PS_A" "$SUP_PS_B" 2>/dev/null; wait "$SUP_PS_A" "$SUP_PS_B" 2>/dev/nu
 echo "== pipeline SSD streaming audit fixes =="
 PA_A_PORT=$((PORT + 265)); PA_B_PORT=$((PORT + 266)); PA_C_PORT=$((PORT + 267))
 PA_DIR="$WORK/pipe-stream-audit"
-mkdir -p "$PA_DIR/a" "$PA_DIR/b" "$PA_DIR/c" "$PA_DIR/a-home/.jucee" "$PA_DIR/b-home/.jucee" "$PA_DIR/c-home/.jucee"
+mkdir -p "$PA_DIR/a" "$PA_DIR/b" "$PA_DIR/c" "$PA_DIR/a-home/.orchard" "$PA_DIR/b-home/.orchard" "$PA_DIR/c-home/.orchard"
 
 python3 - "$PA_DIR" <<'PYEOF'
 import hashlib, json, pathlib, struct, sys
@@ -28595,34 +28597,34 @@ model = $PA_DIR/c/orphan-glm.gguf
 ctx = 8192
 EOF
 
-cat > "$PA_DIR/a-home/.jucee/nodes.json" <<JSONEOF
+cat > "$PA_DIR/a-home/.orchard/nodes.json" <<JSONEOF
 [{"nodeId":"pa-b","name":"Mac B","host":"127.0.0.1","port":$PA_B_PORT,"model":"","seenAt":0},{"nodeId":"pa-c","name":"Mac C","host":"127.0.0.1","port":$PA_C_PORT,"model":"","seenAt":0}]
 JSONEOF
-cat > "$PA_DIR/b-home/.jucee/nodes.json" <<JSONEOF
+cat > "$PA_DIR/b-home/.orchard/nodes.json" <<JSONEOF
 [{"nodeId":"pa-a","name":"Mac A","host":"127.0.0.1","port":$PA_A_PORT,"model":"","seenAt":0},{"nodeId":"pa-c","name":"Mac C","host":"127.0.0.1","port":$PA_C_PORT,"model":"","seenAt":0}]
 JSONEOF
-cat > "$PA_DIR/c-home/.jucee/nodes.json" <<JSONEOF
+cat > "$PA_DIR/c-home/.orchard/nodes.json" <<JSONEOF
 [{"nodeId":"pa-a","name":"Mac A","host":"127.0.0.1","port":$PA_A_PORT,"model":"","seenAt":0},{"nodeId":"pa-b","name":"Mac B","host":"127.0.0.1","port":$PA_B_PORT,"model":"","seenAt":0}]
 JSONEOF
-printf '{"nodeId":"pa-a","name":"Mac A"}\n' > "$PA_DIR/a-home/.jucee/node.json"
-printf '{"nodeId":"pa-b","name":"Mac B"}\n' > "$PA_DIR/b-home/.jucee/node.json"
-printf '{"nodeId":"pa-c","name":"Mac C"}\n' > "$PA_DIR/c-home/.jucee/node.json"
+printf '{"nodeId":"pa-a","name":"Mac A"}\n' > "$PA_DIR/a-home/.orchard/node.json"
+printf '{"nodeId":"pa-b","name":"Mac B"}\n' > "$PA_DIR/b-home/.orchard/node.json"
+printf '{"nodeId":"pa-c","name":"Mac C"}\n' > "$PA_DIR/c-home/.orchard/node.json"
 
 HOME="$PA_DIR/a-home" "$BIN" --port "$PA_A_PORT" --host 127.0.0.1 --no-advertise --service "_ds4pa$PORT._tcp" \
-  --nodes-file "$PA_DIR/a-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$PA_DIR/a" \
+  --nodes-file "$PA_DIR/a-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$PA_DIR/a" \
   --registry "$PA_DIR/a/models.ini" --log "$PA_DIR/a.log" \
   --self "$WORK/child.sh" > "$PA_DIR/a.out" 2>&1 &
 SUP_PA_A=$!
 HOME="$PA_DIR/b-home" "$BIN" --port "$PA_B_PORT" --host 127.0.0.1 --no-advertise --service "_ds4pa$PORT._tcp" \
-  --nodes-file "$PA_DIR/b-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$PA_DIR/b" \
+  --nodes-file "$PA_DIR/b-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$PA_DIR/b" \
   --registry "$PA_DIR/b/models.ini" --log "$PA_DIR/b.log" \
   --self "$WORK/child.sh" > "$PA_DIR/b.out" 2>&1 &
 SUP_PA_B=$!
 HOME="$PA_DIR/c-home" "$BIN" --port "$PA_C_PORT" --host 127.0.0.1 --no-advertise --service "_ds4pa$PORT._tcp" \
-  --nodes-file "$PA_DIR/c-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$PA_DIR/c" \
+  --nodes-file "$PA_DIR/c-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$PA_DIR/c" \
   --registry "$PA_DIR/c/models.ini" --log "$PA_DIR/c.log" \
   --self "$WORK/child.sh" > "$PA_DIR/c.out" 2>&1 &
 SUP_PA_C=$!
@@ -28713,7 +28715,7 @@ def make_world(model_row, self_free=200 * gib, peer_free=200 * gib, self_mem=128
              "memoryPhysicalBytes": self_mem, "memoryAvailableBytes": int(self_mem * 0.8),
              "gpuBudgetBytes": int(self_mem * 0.85), "workingSetBytes": int(self_mem * 0.8),
              "memoryCeilingBytes": int(self_mem * 0.78), "modelsDiskFreeBytes": self_free, "interfaces": tb_a}}}},
-        {"name": "Mac B", "nodeId": "node-b", "host": "10.0.0.2", "port": 47291, "self": False,
+        {"name": "Mac B", "nodeId": "node-b", "host": "10.0.0.2", "port": 47300, "self": False,
          "probe": {"answered": True, "supervisor": {
              "role": "supervisor",
              "slicedHere": [model_row["id"]] if peer_sliced else [],
@@ -28826,7 +28828,7 @@ send_issue = next((i["text"] for i in r_ws["plan"]["issues"] if "sends this mach
 m_gib = re.search(r"([\d.]+)\s+GiB", send_issue)
 assert m_gib and abs(float(m_gib.group(1)) - ws["bytes"] / gib) < 1.0, (send_issue, ws)
 
-peer_c = {"name": "Mac C", "nodeId": "node-c", "host": "10.0.0.3", "port": 47291, "self": False,
+peer_c = {"name": "Mac C", "nodeId": "node-c", "host": "10.0.0.3", "port": 47300, "self": False,
           "probe": {"answered": True, "supervisor": {
               "role": "supervisor", "slicedHere": ["split-3mac"],
               "host": {"memoryPhysicalBytes": 128 * gib, "memoryAvailableBytes": int(128 * 0.8 * gib),
@@ -28933,8 +28935,8 @@ kill "$SUP_PA_A" "$SUP_PA_B" "$SUP_PA_C" 2>/dev/null; wait "$SUP_PA_A" "$SUP_PA_
 
 echo "== split downloads p0 p1 fixes: companions, legal cuts, est_share, resume coverage, handoff, cancel =="
 P9_DIR="$WORK/split9"
-mkdir -p "$P9_DIR/a" "$P9_DIR/b" "$P9_DIR/a-home/.jucee" "$P9_DIR/b-home/.jucee" \
-  "$P9_DIR/eq-a" "$P9_DIR/eq-b" "$P9_DIR/eq-a-home/.jucee" "$P9_DIR/eq-b-home/.jucee" \
+mkdir -p "$P9_DIR/a" "$P9_DIR/b" "$P9_DIR/a-home/.orchard" "$P9_DIR/b-home/.orchard" \
+  "$P9_DIR/eq-a" "$P9_DIR/eq-b" "$P9_DIR/eq-a-home/.orchard" "$P9_DIR/eq-b-home/.orchard" \
   "$P9_DIR/eng/tools" "$P9_DIR/comp-src" \
   "$P9_DIR/hf/jucee/Tiny-GGUF/resolve/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 cp "$HERE/../engine/gguf-tools/gguf_header.py" "$P9_DIR/eng/tools/gguf_header.py"
@@ -29168,8 +29170,8 @@ if "--print-spans" in args:
 sys.exit(0)
 PYEOF
 chmod +x "$P9_DIR/eng/ds4"
-cp "$P9_DIR/eng/ds4" "$P9_DIR/eng/jucee-engine"
-chmod +x "$P9_DIR/eng/jucee-engine"
+cp "$P9_DIR/eng/ds4" "$P9_DIR/eng/orchard-engine"
+chmod +x "$P9_DIR/eng/orchard-engine"
 
 cat > "$P9_DIR/downloader.sh" <<SHEOF
 #!/bin/sh
@@ -29215,30 +29217,30 @@ esac
 SHEOF
 chmod +x "$P9_DIR/downloader.sh"
 
-printf '{"nodeId":"p9-a","name":"Mac A"}\n' > "$P9_DIR/a-home/.jucee/node.json"
-printf '{"nodeId":"p9-b","name":"Mac B"}\n' > "$P9_DIR/b-home/.jucee/node.json"
-printf '[{"nodeId":"p9-b","name":"Mac B","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$P9_B_PORT" > "$P9_DIR/a-home/.jucee/nodes.json"
-printf '[{"nodeId":"p9-a","name":"Mac A","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$P9_A_PORT" > "$P9_DIR/b-home/.jucee/nodes.json"
+printf '{"nodeId":"p9-a","name":"Mac A"}\n' > "$P9_DIR/a-home/.orchard/node.json"
+printf '{"nodeId":"p9-b","name":"Mac B"}\n' > "$P9_DIR/b-home/.orchard/node.json"
+printf '[{"nodeId":"p9-b","name":"Mac B","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$P9_B_PORT" > "$P9_DIR/a-home/.orchard/nodes.json"
+printf '[{"nodeId":"p9-a","name":"Mac A","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$P9_A_PORT" > "$P9_DIR/b-home/.orchard/nodes.json"
 : > "$P9_DIR/a.ini"
 : > "$P9_DIR/b.ini"
 
-P9_SPANS_LOG="$P9_DIR/spans.log" HOME="$P9_DIR/a-home" JUCEE_BLOCK_HASHES="$P9_DIR/block_hashes.json" \
-  JUCEE_HF_BASE_URL="http://127.0.0.1:$P9_HF_PORT" JUCEE_TEST_DISK_FREE=230000 \
-  JUCEE_TEST_HOST_MEMORY="$P9_MEM_128" \
+P9_SPANS_LOG="$P9_DIR/spans.log" HOME="$P9_DIR/a-home" ORCHARD_BLOCK_HASHES="$P9_DIR/block_hashes.json" \
+  ORCHARD_HF_BASE_URL="http://127.0.0.1:$P9_HF_PORT" ORCHARD_TEST_DISK_FREE=230000 \
+  ORCHARD_TEST_HOST_MEMORY="$P9_MEM_128" \
   "$BIN" --port "$P9_A_PORT" --host 127.0.0.1 --no-advertise --service "_ds4p9$PORT._tcp" \
-  --nodes-file "$P9_DIR/a-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --downloader "$P9_DIR/downloader.sh" \
-  --models-dir "$P9_DIR/a" --self "$P9_DIR/eng/jucee-engine" \
+  --nodes-file "$P9_DIR/a-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --downloader "$P9_DIR/downloader.sh" \
+  --models-dir "$P9_DIR/a" --self "$P9_DIR/eng/orchard-engine" \
   --registry "$P9_DIR/a.ini" --log "$P9_DIR/a.log" > "$P9_DIR/a-out" 2>&1 &
 SUP_P9_A=$!
 
-P9_SPANS_LOG="$P9_DIR/spans.log" HOME="$P9_DIR/b-home" JUCEE_BLOCK_HASHES="$P9_DIR/block_hashes.json" \
-  JUCEE_HF_BASE_URL="http://127.0.0.1:$P9_HF_PORT" JUCEE_TEST_DISK_FREE=400000 \
-  JUCEE_TEST_HOST_MEMORY="$P9_MEM_256" \
+P9_SPANS_LOG="$P9_DIR/spans.log" HOME="$P9_DIR/b-home" ORCHARD_BLOCK_HASHES="$P9_DIR/block_hashes.json" \
+  ORCHARD_HF_BASE_URL="http://127.0.0.1:$P9_HF_PORT" ORCHARD_TEST_DISK_FREE=400000 \
+  ORCHARD_TEST_HOST_MEMORY="$P9_MEM_256" \
   "$BIN" --port "$P9_B_PORT" --host 127.0.0.1 --no-advertise --service "_ds4p9$PORT._tcp" \
-  --nodes-file "$P9_DIR/b-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --downloader "$P9_DIR/downloader.sh" \
-  --models-dir "$P9_DIR/b" --self "$P9_DIR/eng/jucee-engine" \
+  --nodes-file "$P9_DIR/b-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --downloader "$P9_DIR/downloader.sh" \
+  --models-dir "$P9_DIR/b" --self "$P9_DIR/eng/orchard-engine" \
   --registry "$P9_DIR/b.ini" --log "$P9_DIR/b.log" > "$P9_DIR/b-out" 2>&1 &
 SUP_P9_B=$!
 
@@ -29368,27 +29370,27 @@ for _ in $(seq 1 100); do
   sleep 0.1
 done
 
-printf '{"nodeId":"p9-eq-a","name":"Eq A"}\n' > "$P9_DIR/eq-a-home/.jucee/node.json"
-printf '{"nodeId":"p9-eq-b","name":"Eq B"}\n' > "$P9_DIR/eq-b-home/.jucee/node.json"
-printf '[{"nodeId":"p9-eq-b","name":"Eq B","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$P9_EQ_B_PORT" > "$P9_DIR/eq-a-home/.jucee/nodes.json"
-printf '[{"nodeId":"p9-eq-a","name":"Eq A","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$P9_EQ_A_PORT" > "$P9_DIR/eq-b-home/.jucee/nodes.json"
+printf '{"nodeId":"p9-eq-a","name":"Eq A"}\n' > "$P9_DIR/eq-a-home/.orchard/node.json"
+printf '{"nodeId":"p9-eq-b","name":"Eq B"}\n' > "$P9_DIR/eq-b-home/.orchard/node.json"
+printf '[{"nodeId":"p9-eq-b","name":"Eq B","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$P9_EQ_B_PORT" > "$P9_DIR/eq-a-home/.orchard/nodes.json"
+printf '[{"nodeId":"p9-eq-a","name":"Eq A","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$P9_EQ_A_PORT" > "$P9_DIR/eq-b-home/.orchard/nodes.json"
 : > "$P9_DIR/eq-a.ini"; : > "$P9_DIR/eq-b.ini"
-P9_SPANS_LOG="$P9_DIR/spans.log" HOME="$P9_DIR/eq-a-home" JUCEE_BLOCK_HASHES="$P9_DIR/block_hashes.json" \
-  JUCEE_HF_BASE_URL="http://127.0.0.1:$P9_HF_PORT" JUCEE_TEST_DISK_FREE=220000 \
-  JUCEE_TEST_HOST_MEMORY="$P9_MEM_128" \
+P9_SPANS_LOG="$P9_DIR/spans.log" HOME="$P9_DIR/eq-a-home" ORCHARD_BLOCK_HASHES="$P9_DIR/block_hashes.json" \
+  ORCHARD_HF_BASE_URL="http://127.0.0.1:$P9_HF_PORT" ORCHARD_TEST_DISK_FREE=220000 \
+  ORCHARD_TEST_HOST_MEMORY="$P9_MEM_128" \
   "$BIN" --port "$P9_EQ_A_PORT" --host 127.0.0.1 --no-advertise --service "_ds4p9eq$PORT._tcp" \
-  --nodes-file "$P9_DIR/eq-a-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --downloader "$P9_DIR/downloader.sh" \
-  --models-dir "$P9_DIR/eq-a" --self "$P9_DIR/eng/jucee-engine" \
+  --nodes-file "$P9_DIR/eq-a-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --downloader "$P9_DIR/downloader.sh" \
+  --models-dir "$P9_DIR/eq-a" --self "$P9_DIR/eng/orchard-engine" \
   --registry "$P9_DIR/eq-a.ini" --log "$P9_DIR/eq-a.log" > "$P9_DIR/eq-a-out" 2>&1 &
 SUP_P9_EQ_A=$!
-P9_SPANS_LOG="$P9_DIR/spans.log" HOME="$P9_DIR/eq-b-home" JUCEE_BLOCK_HASHES="$P9_DIR/block_hashes.json" \
-  JUCEE_HF_BASE_URL="http://127.0.0.1:$P9_HF_PORT" JUCEE_TEST_DISK_FREE=350000 \
-  JUCEE_TEST_HOST_MEMORY="$P9_MEM_128" \
+P9_SPANS_LOG="$P9_DIR/spans.log" HOME="$P9_DIR/eq-b-home" ORCHARD_BLOCK_HASHES="$P9_DIR/block_hashes.json" \
+  ORCHARD_HF_BASE_URL="http://127.0.0.1:$P9_HF_PORT" ORCHARD_TEST_DISK_FREE=350000 \
+  ORCHARD_TEST_HOST_MEMORY="$P9_MEM_128" \
   "$BIN" --port "$P9_EQ_B_PORT" --host 127.0.0.1 --no-advertise --service "_ds4p9eq$PORT._tcp" \
-  --nodes-file "$P9_DIR/eq-b-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --downloader "$P9_DIR/downloader.sh" \
-  --models-dir "$P9_DIR/eq-b" --self "$P9_DIR/eng/jucee-engine" \
+  --nodes-file "$P9_DIR/eq-b-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --downloader "$P9_DIR/downloader.sh" \
+  --models-dir "$P9_DIR/eq-b" --self "$P9_DIR/eng/orchard-engine" \
   --registry "$P9_DIR/eq-b.ini" --log "$P9_DIR/eq-b.log" > "$P9_DIR/eq-b-out" 2>&1 &
 SUP_P9_EQ_B=$!
 for p in "$P9_EQ_A_PORT" "$P9_EQ_B_PORT"; do
@@ -29670,17 +29672,17 @@ for p in "$P9_MOCK_PORT" "$P9_STAGE_PEER_PORT"; do
   done
 done
 
-mkdir -p "$P9_DIR/ho-a" "$P9_DIR/ho-a-home/.jucee"
-printf '{"nodeId":"p9-hoa","name":"HO A"}\n' > "$P9_DIR/ho-a-home/.jucee/node.json"
-printf '[{"nodeId":"p9-mock","name":"Mock Big","host":"127.0.0.1","port":%d,"model":"","seenAt":0},{"nodeId":"p9-mock2","name":"Mock Two","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$P9_MOCK_PORT" "$P9_STAGE_PEER_PORT" > "$P9_DIR/ho-a-home/.jucee/nodes.json"
+mkdir -p "$P9_DIR/ho-a" "$P9_DIR/ho-a-home/.orchard"
+printf '{"nodeId":"p9-hoa","name":"HO A"}\n' > "$P9_DIR/ho-a-home/.orchard/node.json"
+printf '[{"nodeId":"p9-mock","name":"Mock Big","host":"127.0.0.1","port":%d,"model":"","seenAt":0},{"nodeId":"p9-mock2","name":"Mock Two","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$P9_MOCK_PORT" "$P9_STAGE_PEER_PORT" > "$P9_DIR/ho-a-home/.orchard/nodes.json"
 : > "$P9_DIR/ho-a.ini"
-HOME="$P9_DIR/ho-a-home" JUCEE_BLOCK_HASHES="$P9_DIR/block_hashes.json" \
-  JUCEE_HF_BASE_URL="http://127.0.0.1:$P9_HF_PORT" JUCEE_TEST_DISK_FREE=200000 \
-  JUCEE_TEST_HOST_MEMORY="$P9_MEM_128" \
+HOME="$P9_DIR/ho-a-home" ORCHARD_BLOCK_HASHES="$P9_DIR/block_hashes.json" \
+  ORCHARD_HF_BASE_URL="http://127.0.0.1:$P9_HF_PORT" ORCHARD_TEST_DISK_FREE=200000 \
+  ORCHARD_TEST_HOST_MEMORY="$P9_MEM_128" \
   "$BIN" --port "$P9_A_PORT" --host 127.0.0.1 --no-advertise --service "_ds4p9ho$PORT._tcp" \
-  --nodes-file "$P9_DIR/ho-a-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --downloader "$P9_DIR/downloader.sh" \
-  --models-dir "$P9_DIR/ho-a" --self "$P9_DIR/eng/jucee-engine" \
+  --nodes-file "$P9_DIR/ho-a-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --downloader "$P9_DIR/downloader.sh" \
+  --models-dir "$P9_DIR/ho-a" --self "$P9_DIR/eng/orchard-engine" \
   --registry "$P9_DIR/ho-a.ini" --log "$P9_DIR/ho-a.log" > "$P9_DIR/ho-a-out" 2>&1 &
 SUP_P9_A=$!
 for _ in $(seq 1 40); do
@@ -29805,7 +29807,7 @@ SUP_P9_A=; P9_MOCK_PID=; P9_MOCK2_PID=; P9_HF_PID=
 echo "== integration bridges: pending slice hiding and server-side stream-only split refusal =="
 BR_DIR="$WORK/bridges"
 mkdir -p "$BR_DIR/a" "$BR_DIR/b" "$BR_DIR/c" "$BR_DIR/d" \
-  "$BR_DIR/a-home/.jucee" "$BR_DIR/b-home/.jucee" "$BR_DIR/c-home/.jucee" "$BR_DIR/d-home/.jucee" \
+  "$BR_DIR/a-home/.orchard" "$BR_DIR/b-home/.orchard" "$BR_DIR/c-home/.orchard" "$BR_DIR/d-home/.orchard" \
   "$BR_DIR/hf/jucee/Tiny-GGUF/resolve/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 BR_HF_PORT=$((PORT + 280))
 BR_A_PORT=$((PORT + 281))
@@ -29917,14 +29919,14 @@ exit 1
 SHEOF
 chmod +x "$BR_DIR/downloader.sh"
 
-printf '{"nodeId":"br-a","name":"Mac A"}\n' > "$BR_DIR/a-home/.jucee/node.json"
-printf '{"nodeId":"br-b","name":"Mac B"}\n' > "$BR_DIR/b-home/.jucee/node.json"
-printf '{"nodeId":"br-c","name":"Mac C"}\n' > "$BR_DIR/c-home/.jucee/node.json"
-printf '{"nodeId":"br-d","name":"Mac D"}\n' > "$BR_DIR/d-home/.jucee/node.json"
-printf '[{"nodeId":"br-b","name":"Mac B","host":"127.0.0.1","port":%d,"model":"","seenAt":0},{"nodeId":"br-c","name":"Mac C","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$BR_B_PORT" "$BR_C_PORT" > "$BR_DIR/a-home/.jucee/nodes.json"
-printf '[{"nodeId":"br-a","name":"Mac A","host":"127.0.0.1","port":%d,"model":"","seenAt":0},{"nodeId":"br-d","name":"Mac D","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$BR_A_PORT" "$BR_D_PORT" > "$BR_DIR/b-home/.jucee/nodes.json"
-printf '[{"nodeId":"br-a","name":"Mac A","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$BR_A_PORT" > "$BR_DIR/c-home/.jucee/nodes.json"
-printf '[{"nodeId":"br-b","name":"Mac B","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$BR_B_PORT" > "$BR_DIR/d-home/.jucee/nodes.json"
+printf '{"nodeId":"br-a","name":"Mac A"}\n' > "$BR_DIR/a-home/.orchard/node.json"
+printf '{"nodeId":"br-b","name":"Mac B"}\n' > "$BR_DIR/b-home/.orchard/node.json"
+printf '{"nodeId":"br-c","name":"Mac C"}\n' > "$BR_DIR/c-home/.orchard/node.json"
+printf '{"nodeId":"br-d","name":"Mac D"}\n' > "$BR_DIR/d-home/.orchard/node.json"
+printf '[{"nodeId":"br-b","name":"Mac B","host":"127.0.0.1","port":%d,"model":"","seenAt":0},{"nodeId":"br-c","name":"Mac C","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$BR_B_PORT" "$BR_C_PORT" > "$BR_DIR/a-home/.orchard/nodes.json"
+printf '[{"nodeId":"br-a","name":"Mac A","host":"127.0.0.1","port":%d,"model":"","seenAt":0},{"nodeId":"br-d","name":"Mac D","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$BR_A_PORT" "$BR_D_PORT" > "$BR_DIR/b-home/.orchard/nodes.json"
+printf '[{"nodeId":"br-a","name":"Mac A","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$BR_A_PORT" > "$BR_DIR/c-home/.orchard/nodes.json"
+printf '[{"nodeId":"br-b","name":"Mac B","host":"127.0.0.1","port":%d,"model":"","seenAt":0}]\n' "$BR_B_PORT" > "$BR_DIR/d-home/.orchard/nodes.json"
 
 cat > "$BR_DIR/a.ini" <<EOF
 [br-glm]
@@ -29934,42 +29936,42 @@ EOF
 : > "$BR_DIR/c.ini"
 : > "$BR_DIR/d.ini"
 
-HOME="$BR_DIR/a-home" JUCEE_BLOCK_HASHES="$BR_DIR/block_hashes.json" \
-  JUCEE_HF_BASE_URL="http://127.0.0.1:$BR_HF_PORT" JUCEE_TEST_DISK_FREE=100000 \
-  JUCEE_TEST_HOST_MEMORY="$BR_MEM_128" \
+HOME="$BR_DIR/a-home" ORCHARD_BLOCK_HASHES="$BR_DIR/block_hashes.json" \
+  ORCHARD_HF_BASE_URL="http://127.0.0.1:$BR_HF_PORT" ORCHARD_TEST_DISK_FREE=100000 \
+  ORCHARD_TEST_HOST_MEMORY="$BR_MEM_128" \
   "$BIN" --port "$BR_A_PORT" --host 127.0.0.1 --no-advertise --service "_ds4br$PORT._tcp" \
-  --nodes-file "$BR_DIR/a-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --downloader "$BR_DIR/downloader.sh" \
+  --nodes-file "$BR_DIR/a-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --downloader "$BR_DIR/downloader.sh" \
   --models-dir "$BR_DIR/a" --self "$HERE/fake_model_server.py" \
   --registry "$BR_DIR/a.ini" --log "$BR_DIR/a.log" > "$BR_DIR/a-out" 2>&1 &
 SUP_BR_A=$!
 
-HOME="$BR_DIR/b-home" JUCEE_BLOCK_HASHES="$BR_DIR/block_hashes.json" \
-  JUCEE_HF_BASE_URL="http://127.0.0.1:$BR_HF_PORT" JUCEE_TEST_DISK_FREE=100000 \
-  JUCEE_TEST_HOST_MEMORY="$BR_MEM_32" \
+HOME="$BR_DIR/b-home" ORCHARD_BLOCK_HASHES="$BR_DIR/block_hashes.json" \
+  ORCHARD_HF_BASE_URL="http://127.0.0.1:$BR_HF_PORT" ORCHARD_TEST_DISK_FREE=100000 \
+  ORCHARD_TEST_HOST_MEMORY="$BR_MEM_32" \
   "$BIN" --port "$BR_B_PORT" --host 127.0.0.1 --no-advertise --service "_ds4br$PORT._tcp" \
-  --nodes-file "$BR_DIR/b-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --downloader "$BR_DIR/downloader.sh" \
+  --nodes-file "$BR_DIR/b-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --downloader "$BR_DIR/downloader.sh" \
   --models-dir "$BR_DIR/b" --self "$HERE/fake_model_server.py" \
   --registry "$BR_DIR/b.ini" --log "$BR_DIR/b.log" > "$BR_DIR/b-out" 2>&1 &
 SUP_BR_B=$!
 
-HOME="$BR_DIR/c-home" JUCEE_BLOCK_HASHES="$BR_DIR/block_hashes.json" \
-  JUCEE_HF_BASE_URL="http://127.0.0.1:$BR_HF_PORT" JUCEE_TEST_DISK_FREE=100000 \
-  JUCEE_TEST_HOST_MEMORY="$BR_MEM_128" \
+HOME="$BR_DIR/c-home" ORCHARD_BLOCK_HASHES="$BR_DIR/block_hashes.json" \
+  ORCHARD_HF_BASE_URL="http://127.0.0.1:$BR_HF_PORT" ORCHARD_TEST_DISK_FREE=100000 \
+  ORCHARD_TEST_HOST_MEMORY="$BR_MEM_128" \
   "$BIN" --port "$BR_C_PORT" --host 127.0.0.1 --no-advertise --service "_ds4br$PORT._tcp" \
-  --nodes-file "$BR_DIR/c-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --downloader "$BR_DIR/downloader.sh" \
+  --nodes-file "$BR_DIR/c-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --downloader "$BR_DIR/downloader.sh" \
   --models-dir "$BR_DIR/c" --self "$HERE/fake_model_server.py" \
   --registry "$BR_DIR/c.ini" --log "$BR_DIR/c.log" > "$BR_DIR/c-out" 2>&1 &
 SUP_BR_C=$!
 
-HOME="$BR_DIR/d-home" JUCEE_BLOCK_HASHES="$BR_DIR/block_hashes.json" \
-  JUCEE_HF_BASE_URL="http://127.0.0.1:$BR_HF_PORT" JUCEE_TEST_DISK_FREE=100000 \
-  JUCEE_TEST_HOST_MEMORY="$BR_MEM_32" \
+HOME="$BR_DIR/d-home" ORCHARD_BLOCK_HASHES="$BR_DIR/block_hashes.json" \
+  ORCHARD_HF_BASE_URL="http://127.0.0.1:$BR_HF_PORT" ORCHARD_TEST_DISK_FREE=100000 \
+  ORCHARD_TEST_HOST_MEMORY="$BR_MEM_32" \
   "$BIN" --port "$BR_D_PORT" --host 127.0.0.1 --no-advertise --service "_ds4br$PORT._tcp" \
-  --nodes-file "$BR_DIR/d-home/.jucee/nodes.json" --allow-control \
-  --dashboard-dir "$HERE/../console" --downloader "$BR_DIR/downloader.sh" \
+  --nodes-file "$BR_DIR/d-home/.orchard/nodes.json" --allow-control \
+  --dashboard-dir "$HERE/../app/console" --downloader "$BR_DIR/downloader.sh" \
   --models-dir "$BR_DIR/d" --self "$HERE/fake_model_server.py" \
   --registry "$BR_DIR/d.ini" --log "$BR_DIR/d.log" > "$BR_DIR/d-out" 2>&1 &
 SUP_BR_D=$!
@@ -30096,7 +30098,7 @@ SUP_BR_A=; SUP_BR_B=; SUP_BR_C=; SUP_BR_D=; BR_HF_PID=
 
 echo "== lower-context way out, Muse narrow-weight parity, bestFitCtx, and unified memory warnings =="
 LC_DIR="$WORK/lower-ctx"
-mkdir -p "$LC_DIR/models" "$LC_DIR/home/.jucee" "$LC_DIR/eng-home/.jucee" "$LC_DIR/bin"
+mkdir -p "$LC_DIR/models" "$LC_DIR/home/.orchard" "$LC_DIR/eng-home/.orchard" "$LC_DIR/bin"
 LC_PORT=$((PORT + 286))
 LC_ENG_PORT=$((PORT + 287))
 
@@ -30200,7 +30202,7 @@ mode = single
 machines = this machine
 EOF
 
-cat > "$LC_DIR/bin/jucee-engine" <<EOF
+cat > "$LC_DIR/bin/orchard-engine" <<EOF
 #!/bin/sh
 echo "\$@" > "$LC_DIR/argv-live"
 exec python3 "$HERE/legacy_server.py" "\$@"
@@ -30214,22 +30216,22 @@ if fd > 0:
     os.write(fd, len(msg).to_bytes(4, "big") + msg)
 os._exit(75)
 PYEOF
-chmod +x "$LC_DIR/bin/jucee-engine" "$LC_DIR/bin/fail-mem.py"
+chmod +x "$LC_DIR/bin/orchard-engine" "$LC_DIR/bin/fail-mem.py"
 
 HOME="$LC_DIR/home" \
-  JUCEE_TEST_HOST_MTE=1 \
-  JUCEE_TEST_HOST_MEMORY="274877906944 273634525184 7705171968 1833951232 257698037760" \
+  ORCHARD_TEST_HOST_MTE=1 \
+  ORCHARD_TEST_HOST_MEMORY="274877906944 273634525184 7705171968 1833951232 257698037760" \
   "$BIN" --port "$LC_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$LC_DIR/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$LC_DIR/models" \
   --registry "$LC_DIR/models.ini" --log "$LC_DIR/sup.log" \
-  --self "$LC_DIR/bin/jucee-engine" > "$LC_DIR/sup.out" 2>&1 &
+  --self "$LC_DIR/bin/orchard-engine" > "$LC_DIR/sup.out" 2>&1 &
 SUP_LC=$!
 
 HOME="$LC_DIR/eng-home" \
-  JUCEE_TEST_HOST_MTE=1 \
-  JUCEE_TEST_HOST_MEMORY="274877906944 273634525184 7705171968 1833951232 257698037760" \
+  ORCHARD_TEST_HOST_MTE=1 \
+  ORCHARD_TEST_HOST_MEMORY="274877906944 273634525184 7705171968 1833951232 257698037760" \
   "$BIN" --port "$LC_ENG_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$LC_DIR/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$LC_DIR/models" \
   --registry "$LC_DIR/models.ini" --log "$LC_DIR/eng.log" \
   --self "$LC_DIR/bin/fail-mem.py" > "$LC_DIR/eng.out" 2>&1 &
 SUP_LC_ENG=$!
@@ -30634,8 +30636,8 @@ SUP_LC=; SUP_LC_ENG=
 echo "== GPU clamp ignores normal warm laptop throttling and clears on idle or active recovery =="
 GC_DIR="$WORK/gpu-clamp"
 mkdir -p "$GC_DIR/home" "$GC_DIR/models" "$GC_DIR/bin"
-printf '#!/bin/sh\nexit 0\n' > "$GC_DIR/bin/jucee-engine"
-chmod +x "$GC_DIR/bin/jucee-engine"
+printf '#!/bin/sh\nexit 0\n' > "$GC_DIR/bin/orchard-engine"
+chmod +x "$GC_DIR/bin/orchard-engine"
 : > "$GC_DIR/models.ini"
 cat > "$GC_DIR/samples.txt" <<'EOF'
 1620 690 0.80 1620 0.70 71.6 100
@@ -30671,11 +30673,11 @@ cat > "$GC_DIR/samples.txt" <<'EOF'
 EOF
 GC_PORT=$((PORT + 288))
 HOME="$GC_DIR/home" \
-  JUCEE_TEST_GPU_CLAMP_FILE="$GC_DIR/samples.txt" \
+  ORCHARD_TEST_GPU_CLAMP_FILE="$GC_DIR/samples.txt" \
   "$BIN" --port "$GC_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$GC_DIR/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$GC_DIR/models" \
   --registry "$GC_DIR/models.ini" --log "$GC_DIR/sup.log" \
-  --self "$GC_DIR/bin/jucee-engine" > "$GC_DIR/sup.out" 2>&1 &
+  --self "$GC_DIR/bin/orchard-engine" > "$GC_DIR/sup.out" 2>&1 &
 SUP_GC=$!
 gc_ok=$(python3 - "$GC_PORT" <<'PYEOF' 2>&1
 import json, sys, time, urllib.request
@@ -30773,10 +30775,10 @@ def code_moves(src, signature, case_pattern, names, problems, owner):
                 allowed.add(state)
         moves[to.lower()] = allowed
     return moves
-sup = read('supervisor/launch.c')
-swift = read('launcher/Sources/Jucee/Server/ServerLauncher.swift')
+sup = read('engine/supervisor/launch.c')
+swift = read('app/Sources/Orchard/Server/ServerLauncher.swift')
 server = read('engine/ds4_server.c')
-console = read('console/app.js')
+console = read('app/console/app.js')
 status = read('engine/ds4_status.c')
 problems = []
 run_pairs = re.findall(r'case RUN_(\w+): return "(\w+)";', sup)
@@ -30868,7 +30870,7 @@ PYEOF
   || bad "every state and allowed move in docs/STATES.md is the code's" "$states_out"
 echo "== Model update replacement =="
 UPD_DIR="$WORK/model-update"
-mkdir -p "$UPD_DIR/models" "$UPD_DIR/home/.jucee"
+mkdir -p "$UPD_DIR/models" "$UPD_DIR/home/.orchard"
 UPD_HF_PORT=$((PORT + 261))
 UPD_SUP_PORT=$((PORT + 262))
 UPD_HF_STATUS="$UPD_DIR/hf_status"
@@ -30936,14 +30938,14 @@ mtp_model = $UPD_DIR/models/old-ds41f-dfly2.gguf
 ctx = 65536
 rev = 9999999999-worker-local
 INIEOF
-printf '{"nodeId":"upd-a","name":"Studio Upd"}\n' > "$UPD_DIR/home/.jucee/node.json"
+printf '{"nodeId":"upd-a","name":"Studio Upd"}\n' > "$UPD_DIR/home/.orchard/node.json"
 
 HOME="$UPD_DIR/home" \
-  JUCEE_TEST_REPLACES="ds41f-q2:model:old-ds41f-q2.gguf;ds41f-q2:support:old-ds41f-dfly2.gguf" \
-  JUCEE_HF_BASE_URL="http://127.0.0.1:$UPD_HF_PORT" \
-  JUCEE_TEST_DISK_FREE=900000000000 \
+  ORCHARD_TEST_REPLACES="ds41f-q2:model:old-ds41f-q2.gguf;ds41f-q2:support:old-ds41f-dfly2.gguf" \
+  ORCHARD_HF_BASE_URL="http://127.0.0.1:$UPD_HF_PORT" \
+  ORCHARD_TEST_DISK_FREE=900000000000 \
   "$BIN" --port "$UPD_SUP_PORT" --host 127.0.0.1 --no-advertise --service "_ds4upd$PORT._tcp" \
-  --allow-control --dashboard-dir "$HERE/../console" --downloader "$UPD_DIR/downloader.sh" \
+  --allow-control --dashboard-dir "$HERE/../app/console" --downloader "$UPD_DIR/downloader.sh" \
   --models-dir "$UPD_DIR/models" --self "$HERE/fake_model_server.py" \
   --registry "$UPD_DIR/models.ini" --log "$UPD_DIR/sup.log" > "$UPD_DIR/sup.out" 2>&1 &
 UPD_SUP_PID=$!
@@ -31184,11 +31186,11 @@ model = $UPD_DIR/models/old-ds41f-q2.gguf
 ctx = 32768
 INIEOF
 HOME="$UPD_DIR/home" \
-  JUCEE_TEST_REPLACES="ds41f-q2:model:old-ds41f-q2.gguf" \
-  JUCEE_HF_BASE_URL="http://127.0.0.1:$UPD_HF_PORT" \
-  JUCEE_TEST_DISK_FREE=1000000 \
+  ORCHARD_TEST_REPLACES="ds41f-q2:model:old-ds41f-q2.gguf" \
+  ORCHARD_HF_BASE_URL="http://127.0.0.1:$UPD_HF_PORT" \
+  ORCHARD_TEST_DISK_FREE=1000000 \
   "$BIN" --port "$UPD_TIGHT_PORT" --host 127.0.0.1 --no-advertise --service "_ds4updt$PORT._tcp" \
-  --allow-control --dashboard-dir "$HERE/../console" --downloader "$UPD_DIR/downloader.sh" \
+  --allow-control --dashboard-dir "$HERE/../app/console" --downloader "$UPD_DIR/downloader.sh" \
   --models-dir "$UPD_DIR/models" --self "$HERE/fake_model_server.py" \
   --registry "$UPD_DIR/models.ini" --log "$UPD_DIR/sup-tight.log" > "$UPD_DIR/sup-tight.out" 2>&1 &
 UPD_TIGHT_PID=$!
@@ -31260,10 +31262,10 @@ ctx = 65536
 rev = 1-local
 INIEOF
 HOME="$UPD_DIR/home" \
-  JUCEE_TEST_REPLACES="ds41f-q2:model:old-ds41f-q2.gguf;ds41f-q2:vision:old-vis.gguf;ds41f-mxfp4:model:old-ds41f-mxfp4.gguf;ds41f-mxfp4:vision:old-vis.gguf" \
-  JUCEE_TEST_DISK_FREE=900000000000 \
+  ORCHARD_TEST_REPLACES="ds41f-q2:model:old-ds41f-q2.gguf;ds41f-q2:vision:old-vis.gguf;ds41f-mxfp4:model:old-ds41f-mxfp4.gguf;ds41f-mxfp4:vision:old-vis.gguf" \
+  ORCHARD_TEST_DISK_FREE=900000000000 \
   "$BIN" --port "$UPD_AUD_PORT" --host 127.0.0.1 --no-advertise --service "_ds4uaud$PORT._tcp" \
-  --allow-control --dashboard-dir "$HERE/../console" --downloader "$UPD_DIR/downloader-aud.sh" \
+  --allow-control --dashboard-dir "$HERE/../app/console" --downloader "$UPD_DIR/downloader-aud.sh" \
   --models-dir "$UPD_DIR/models-aud" --self "$HERE/fake_model_server.py" \
   --registry "$UPD_DIR/models-aud.ini" --log "$UPD_DIR/sup-aud.log" > "$UPD_DIR/sup-aud.out" 2>&1 &
 UPD_AUD_PID=$!
@@ -31377,9 +31379,9 @@ exit 0
 SHEOF
 chmod +x "$UPD_DIR/downloader1214.sh"
 HOME="$UPD_DIR/home" \
-  JUCEE_TEST_DISK_FREE=900000000000 \
+  ORCHARD_TEST_DISK_FREE=900000000000 \
   "$BIN" --port "$UPD_1214_PORT" --host 127.0.0.1 --no-advertise --service "_ds4u1214$PORT._tcp" \
-  --allow-control --dashboard-dir "$HERE/../console" --downloader "$UPD_DIR/downloader1214.sh" \
+  --allow-control --dashboard-dir "$HERE/../app/console" --downloader "$UPD_DIR/downloader1214.sh" \
   --models-dir "$UPD_DIR/models1214" --self "$HERE/fake_model_server.py" \
   --registry "$UPD_DIR/models1214.ini" --log "$UPD_DIR/sup-1214.log" > "$UPD_DIR/sup-1214.out" 2>&1 &
 UPD_1214_PID=$!
@@ -31453,8 +31455,8 @@ cat > "$UPD_DIR/downloader_rev.sh" <<'SHEOF'
 #!/bin/sh
 case "${1:-}" in
   --list-tsv)
-    printf 'ds41f-q2\tPinned manifest model\t1 GiB\tjucee/Pin-GGUF\tDeepSeek-V4.1-Flash-1214-IQ2_XXS-Q2_K-imatrix.gguf\t\t1\n'
-    printf 'ds41f-vision\tPinned vision\t1 GiB\tjucee/Pin-GGUF\tDeepSeek-V4.1-Flash-1214-Vision.gguf\t\t0\n'
+    printf 'ds41f-q2\tPinned manifest model\t1 GiB\torchard/Pin-GGUF\tDeepSeek-V4.1-Flash-1214-IQ2_XXS-Q2_K-imatrix.gguf\t\t1\n'
+    printf 'ds41f-vision\tPinned vision\t1 GiB\torchard/Pin-GGUF\tDeepSeek-V4.1-Flash-1214-Vision.gguf\t\t0\n'
     exit 0 ;;
   --list-tsv-parked) exit 0 ;;
 esac
@@ -31483,11 +31485,11 @@ http.server.HTTPServer(("127.0.0.1", port), H).serve_forever()
 PYEOF
 UPD_REV_HF_PID=$!
 HOME="$UPD_DIR/home" \
-  JUCEE_BLOCK_HASHES="$UPD_DIR/block_hashes_rev.json" \
-  JUCEE_HF_BASE_URL="http://127.0.0.1:$UPD_REV_HF" \
-  JUCEE_TEST_DISK_FREE=900000000000 \
+  ORCHARD_BLOCK_HASHES="$UPD_DIR/block_hashes_rev.json" \
+  ORCHARD_HF_BASE_URL="http://127.0.0.1:$UPD_REV_HF" \
+  ORCHARD_TEST_DISK_FREE=900000000000 \
   "$BIN" --port "$UPD_REV_PORT" --host 127.0.0.1 --no-advertise --service "_ds4urev$PORT._tcp" \
-  --allow-control --dashboard-dir "$HERE/../console" --downloader "$UPD_DIR/downloader_rev.sh" \
+  --allow-control --dashboard-dir "$HERE/../app/console" --downloader "$UPD_DIR/downloader_rev.sh" \
   --models-dir "$UPD_DIR/models_rev" --self "$HERE/fake_model_server.py" \
   --registry "$UPD_DIR/models_rev.ini" --log "$UPD_DIR/sup-rev.log" > "$UPD_DIR/sup-rev.out" 2>&1 &
 UPD_REV_PID=$!
@@ -31533,13 +31535,13 @@ http.server.HTTPServer(('127.0.0.1', port), H).serve_forever()
 PYEOF
 NOTICE_HTTP_PID=$!
 cat > "$NOTICE_DIR/payload.json" <<'JSON'
-{"id":"bench-2026-12","title":"Community Benchmarks","text":"See how your Mac compares with others.","href":"https://jucee.ai/benchmarks/","cta":"View benchmarks"}
+{"id":"bench-2026-12","title":"Community Benchmarks","text":"See how your Mac compares with others.","href":"https://github.com/ahmed86-star/orchard/benchmarks/","cta":"View benchmarks"}
 JSON
 HOME="$NOTICE_DIR/home" \
-  JUCEE_NOTICE_URL="http://127.0.0.1:$NOTICE_HTTP/notice.json" \
-  JUCEE_TEST_NOTICE_FAST=1 \
+  ORCHARD_NOTICE_URL="http://127.0.0.1:$NOTICE_HTTP/notice.json" \
+  ORCHARD_TEST_NOTICE_FAST=1 \
   "$BIN" --port "$NOTICE_PORT" --host 127.0.0.1 --no-advertise --service "_ds4not$PORT._tcp" \
-  --dashboard-dir "$HERE/../console" --models-dir "$NOTICE_DIR/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$NOTICE_DIR/models" \
   --self "$HERE/fake_model_server.py" --registry "$NOTICE_DIR/models.ini" \
   --log "$NOTICE_DIR/sup.log" > "$NOTICE_DIR/sup.out" 2>&1 &
 NOTICE_PID=$!
@@ -31563,7 +31565,7 @@ def wait_for(pred, timeout=6.0):
 
 ok1, d1 = wait_for(lambda d: (d.get("notice") or {}).get("id") == "bench-2026-12")
 n1 = d1.get("notice") or {}
-assert ok1 and n1.get("title") == "Community Benchmarks" and n1.get("href") == "https://jucee.ai/benchmarks/" and n1.get("cta") == "View benchmarks", f"step1={n1}"
+assert ok1 and n1.get("title") == "Community Benchmarks" and n1.get("href") == "https://github.com/ahmed86-star/orchard/benchmarks/" and n1.get("cta") == "View benchmarks", f"step1={n1}"
 
 with open(ppath, "w") as f:
     json.dump({"id": "xss-test", "text": "Safe text only", "href": "javascript:alert(1)", "cta": "Bad"}, f)
@@ -31622,7 +31624,7 @@ KV_COORD_PORT=$((PORT + 37))
 printf '[{"nodeId":"kv-req-peer","host":"127.0.0.1","port":%d}]\n' "$KV_REQ_PORT" > "$KV_DIR/coord/nodes.json"
 HOME="$KV_DIR/req" \
   "$BIN" --port "$KV_REQ_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$KV_DIR/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$KV_DIR/models" \
   --self "$KV_DIR/engine.sh" --registry "$KV_DIR/req/models.ini" \
   --log "$KV_DIR/req.log" > "$KV_DIR/req.out" 2>&1 &
 KV_REQ_PID=$!
@@ -31633,7 +31635,7 @@ done
 HOME="$KV_DIR/coord" \
   "$BIN" --port "$KV_COORD_PORT" --host 127.0.0.1 --no-advertise --allow-control \
   --nodes-file "$KV_DIR/coord/nodes.json" \
-  --dashboard-dir "$HERE/../console" --models-dir "$KV_DIR/models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$KV_DIR/models" \
   --self "$KV_DIR/engine.sh" --registry "$KV_DIR/coord/models.ini" \
   --log "$KV_DIR/coord.log" > "$KV_DIR/coord.out" 2>&1 &
 KV_COORD_PID=$!
@@ -31818,17 +31820,17 @@ EOF
 chmod +x "$DP_DIR/engine.sh"
 
 "$BIN" --port "$DP_SEND_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$DP_DIR/sender" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$DP_DIR/sender" \
   --registry "$DP_DIR/sender.ini" --log "$DP_DIR/sender.log" \
   --self "$DP_DIR/engine.sh" > "$DP_DIR/sender.out" 2>&1 &
 DP_SEND_PID=$!
-JUCEE_TEST_PULL_DISK_FREE=10240 "$BIN" --port "$DP_RECV_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$DP_DIR/recv" \
+ORCHARD_TEST_PULL_DISK_FREE=10240 "$BIN" --port "$DP_RECV_PORT" --host 127.0.0.1 --no-peers --allow-control \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$DP_DIR/recv" \
   --registry "$DP_DIR/recv.ini" --log "$DP_DIR/recv.log" \
   --self "$DP_DIR/engine.sh" > "$DP_DIR/recv.out" 2>&1 &
 DP_RECV_PID=$!
 HOME="$DP_DIR/bench-home" "$BIN" --port "$DP_BENCH_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$DP_DIR/sender" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$DP_DIR/sender" \
   --registry "$DP_DIR/sender.ini" --log "$DP_DIR/bench.log" \
   --self "$DP_DIR/engine.sh" > "$DP_DIR/bench.out" 2>&1 &
 DP_BENCH_PID=$!
@@ -32010,7 +32012,7 @@ import make_fake_gguf as m
 m.gguf(sys.argv[2], "mistral5", "Mistral-5-Nano-95B", 40, 98304)
 PY
 "$BIN" --port "$M5_PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$HERE/../console" --models-dir "$WORK/m5-models" \
+  --dashboard-dir "$HERE/../app/console" --models-dir "$WORK/m5-models" \
   --registry "$WORK/m5.ini" --log "$WORK/m5.log" \
   --self "$WORK/child.sh" > "$WORK/m5.out" 2>&1 &
 SUP_M5=$!
@@ -32035,7 +32037,7 @@ echo "== engram ram ceiling and tensor split planning =="
 ENG_RAM_PORT=$((PORT + 298))
 ENG_RAM_DIR="$WORK/engram-ram-plan"
 rm -rf "$ENG_RAM_DIR"
-mkdir -p "$ENG_RAM_DIR/models" "$ENG_RAM_DIR/home/.jucee" "$ENG_RAM_DIR/bin"
+mkdir -p "$ENG_RAM_DIR/models" "$ENG_RAM_DIR/home/.orchard" "$ENG_RAM_DIR/bin"
 cat > "$ENG_RAM_DIR/models.ini" <<INI
 [eram-worker]
 model = $ENG_RAM_DIR/models/worker.gguf
@@ -32047,19 +32049,19 @@ sys.path.insert(0, sys.argv[1])
 import make_fake_gguf as m
 m.gguf(sys.argv[2], "qwen4exp", "Qwen3.8", 48, 262144)
 PY
-cat > "$ENG_RAM_DIR/bin/jucee-engine" <<EOF
+cat > "$ENG_RAM_DIR/bin/orchard-engine" <<EOF
 #!/bin/sh
 printf '%s\n' "\$@" > "$ENG_RAM_DIR/worker-argv"
 sleep 30
 EOF
-chmod +x "$ENG_RAM_DIR/bin/jucee-engine"
-cp "$ENG_RAM_DIR/bin/jucee-engine" "$ENG_RAM_DIR/bin/ds4"
+chmod +x "$ENG_RAM_DIR/bin/orchard-engine"
+cp "$ENG_RAM_DIR/bin/orchard-engine" "$ENG_RAM_DIR/bin/ds4"
 HOME="$ENG_RAM_DIR/home" \
-  JUCEE_TEST_HOST_MTE=1 \
-  JUCEE_TEST_HOST_MEMORY="$((256 * 1024 * 1024 * 1024)) $((254 * 1024 * 1024 * 1024)) $((6 * 1024 * 1024 * 1024)) $((4 * 1024 * 1024 * 1024)) $((248 * 1024 * 1024 * 1024))" \
+  ORCHARD_TEST_HOST_MTE=1 \
+  ORCHARD_TEST_HOST_MEMORY="$((256 * 1024 * 1024 * 1024)) $((254 * 1024 * 1024 * 1024)) $((6 * 1024 * 1024 * 1024)) $((4 * 1024 * 1024 * 1024)) $((248 * 1024 * 1024 * 1024))" \
   "$BIN" --port "$ENG_RAM_PORT" --host 127.0.0.1 --no-advertise --service "_ds4eram$PORT._tcp" \
-  --allow-control --dashboard-dir "$HERE/../console" \
-  --models-dir "$ENG_RAM_DIR/models" --self "$ENG_RAM_DIR/bin/jucee-engine" \
+  --allow-control --dashboard-dir "$HERE/../app/console" \
+  --models-dir "$ENG_RAM_DIR/models" --self "$ENG_RAM_DIR/bin/orchard-engine" \
   --registry "$ENG_RAM_DIR/models.ini" --log "$ENG_RAM_DIR/sup.log" > "$ENG_RAM_DIR/sup.out" 2>&1 &
 ENG_RAM_PID=$!
 for _ in $(seq 1 40); do
@@ -32095,7 +32097,7 @@ EOF
   eval "hport=\$ENG_H${hk}_PORT"
   HOME="$ENG_RAM_DIR/home" \
     "$BIN" --port "$hport" --host 127.0.0.1 --no-peers --no-advertise --service "_ds4eh${hk}$PORT._tcp" \
-    --allow-control --dashboard-dir "$HERE/../console" \
+    --allow-control --dashboard-dir "$HERE/../app/console" \
     --models-dir "$ENG_RAM_DIR/models" --self "$ENG_RAM_DIR/bin/h${hk}-engine" \
     --registry "$ENG_RAM_DIR/models.ini" --log "$ENG_RAM_DIR/h${hk}.log" > "$ENG_RAM_DIR/h${hk}.out" 2>&1 &
   ENG_HPIDS="$ENG_HPIDS $!"

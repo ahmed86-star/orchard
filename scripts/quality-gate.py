@@ -17,7 +17,7 @@ import gate_reach
 from quality_score import compare, config_diff, official_suite, read_score
 
 REPO = Path(__file__).resolve().parents[1]
-STORE = Path.home() / ".jucee" / "quality-gate.json"
+STORE = Path.home() / ".orchard" / "quality-gate.json"
 REFS = (STORE.with_name("speed-gate.json"), STORE.with_name("long-path-gate.json"))
 MAIN = "refs/heads/main"
 RELEASE_FAMILIES = {"dsv41", "glm53", "qwen4", "muse", "hy4", "ergo", "mistral5"}
@@ -61,7 +61,7 @@ MAKE_REFERENCE = re.compile(r"\$[({]([A-Za-z_][A-Za-z0-9_]*)[)}]")
 KERNEL_OBJECT_RULES = re.compile(r"^([^:\s]+)\.o:[^\n]*((?:\n\t[^\n]*)+)", re.M)
 PARKED_ARCHES = {"deepseek4", "glm-dsa"}
 SHA = re.compile(r"[0-9a-f]{9,64}")
-BUILD = re.compile(r"jucee-supervisor-([0-9a-f]{9,64})")
+BUILD = re.compile(r"orchard-supervisor-([0-9a-f]{9,64})")
 BENCH_ID = re.compile(r"[A-Za-z0-9-]{1,40}")
 
 
@@ -133,7 +133,7 @@ def engine_calls(text):
 
 
 def launcher_engine_flags(repo, rev):
-    text = makefile_text(repo, rev, "launcher/Makefile")
+    text = makefile_text(repo, rev, "app/Makefile")
     if text is None:
         return [[], [], [], []]
     calls = engine_calls(text)
@@ -190,10 +190,10 @@ def kernel_paths(repo, old, new):
         else:
             reached.extend(f"{new_eng}/{p[4:]}" for p in sorted(old_recipes.keys() | new_recipes.keys())
                            if old_recipes.get(p) != new_recipes.get(p))
-    if "launcher/Makefile" in paths:
+    if "app/Makefile" in paths:
         old_launcher, new_launcher = launcher_engine_flags(repo, old), launcher_engine_flags(repo, new)
         if old_launcher is None or new_launcher is None or old_launcher != new_launcher:
-            reached.append("launcher/Makefile")
+            reached.append("app/Makefile")
     return reached
 
 
@@ -343,7 +343,7 @@ def write_state(path, state):
 class Studio:
     def __init__(self, hosts, call):
         if hosts is None or call is None:
-            sys.path.insert(0, os.fspath(REPO / "clients"))
+            sys.path.insert(0, os.fspath(REPO / "app" / "clients"))
             import jw
             try:
                 if hosts is None:

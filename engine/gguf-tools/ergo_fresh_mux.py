@@ -240,7 +240,7 @@ def resolve_hf_token(explicit_token: str | None = None) -> str | None:
         return env_tok
     for candidate in (
         Path.home() / ".cache" / "huggingface" / "token",
-        Path.home() / ".jucee" / "hf_token",
+        Path.home() / ".orchard" / "hf_token",
     ):
         if candidate.is_file():
             try:
@@ -320,7 +320,7 @@ def _retry_sleep(attempt: int, retry_after: float | None = None) -> None:
 
 
 def _open_range_response(opener, url: str, start: int, end: int, token: str | None, timeout: int):
-    headers = {"Range": f"bytes={start}-{end}", "User-Agent": "jucee-ergo-fresh-mux/1"}
+    headers = {"Range": f"bytes={start}-{end}", "User-Agent": "orchard-ergo-fresh-mux/1"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(url, headers=headers, method="GET")

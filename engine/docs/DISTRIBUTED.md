@@ -6,7 +6,7 @@ Distributed execution architecture for `engine/` (`engine/ds4_tp.c`, `engine/ds4
 
 Every distributed path, split, verify window, and transport must work for `N = 2` up to the engine's maximum (never hardcode two machines). Test every distributed change at both `N = 2` and `N = 3` (including pipeline vision).
 - **Tensor parallel (`--tp`):** Shards weights across ranks with lockstep command dispatch and RDMA/TCP collective gates. A pair slower than a single Mac is a bug (gate waits must not exceed weight-read savings). Recurrent states (`KDA`, `delta_net`) cannot change head ownership between prefill and decode.
-- **Pipeline (`--pipeline`):** Partitions contiguous layer ranges across stages. Tail/head stages coordinate speculative capture, drafting, and judging (`ds4_spec_pipeline_cycle`), and stages serialize checkpoints via `stage.payload_shape`. Full GLM-5.3 runs no drafter in pipeline or tensor modes until verify is exact (`supervisor/defaults.tsv`).
+- **Pipeline (`--pipeline`):** Partitions contiguous layer ranges across stages. Tail/head stages coordinate speculative capture, drafting, and judging (`ds4_spec_pipeline_cycle`), and stages serialize checkpoints via `stage.payload_shape`. Full GLM-5.3 runs no drafter in pipeline or tensor modes until verify is exact (`engine/supervisor/defaults.tsv`).
 - **Co-Prefill (`--co-prefill`):** Helper Mac accelerates long-prompt prefill slices (`DS4_DIST_MSG_HELPER_*`, `_Static_assert`ed frame sizes in `engine/ds4_coprefill.c`), carrying hidden/KV state and image encodings back to the leader.
 
 ## Transport & Striping

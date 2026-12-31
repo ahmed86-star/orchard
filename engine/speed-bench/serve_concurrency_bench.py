@@ -277,7 +277,7 @@ def make_payload(args, prompt):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Concurrent serving benchmark for jucee-engine",
+        description="Concurrent serving benchmark for orchard-engine",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
     parser.add_argument("--model", default="qwen3.8-flash-next")

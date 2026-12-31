@@ -1,5 +1,5 @@
 {
-  "name": "jucee-console-tests",
+  "name": "orchard-console-tests",
   "private": true,
   "description": "Dependencies for tests/console_ui_test.js, the console's jsdom suite.",
   "devDependencies": {

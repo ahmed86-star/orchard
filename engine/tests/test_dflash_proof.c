@@ -20,7 +20,7 @@
 
 #define CHECK_ID "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 #define RUN_ID "00000000000000000000000000000001"
-#define PROOF_PATH "/.jucee/restore-check/" CHECK_ID "/generations/" RUN_ID "/" RUN_ID
+#define PROOF_PATH "/.orchard/restore-check/" CHECK_ID "/generations/" RUN_ID "/" RUN_ID
 
 enum { THREADS = 4, RECORDS = 200, LIMIT = 16384, LINE_BYTES = 4096 };
 enum scenario {
@@ -348,7 +348,7 @@ int main(void) {
     char tmp[] = "/tmp/ds4-proof.XXXXXX";
     char root[PATH_MAX], dirs[6][PATH_MAX];
     assert(mkdtemp(tmp) && realpath(tmp, root));
-    const char *parts[] = {".jucee", "restore-check", CHECK_ID, "generations", RUN_ID, RUN_ID};
+    const char *parts[] = {".orchard", "restore-check", CHECK_ID, "generations", RUN_ID, RUN_ID};
     for (unsigned i = 0; i < 6; i++) {
         int n = snprintf(dirs[i], sizeof(dirs[i]), "%s/%s", i ? dirs[i - 1] : root, parts[i]);
         assert(n > 0 && (size_t)n < sizeof(dirs[i]) && mkdir(dirs[i], 0700) == 0);

@@ -6,7 +6,7 @@
 // omlx/patches/m5_gather_qmm_nax.py (https://github.com/jundot/omlx: sorted_gather_qmm's tile pre-pass, gather_seg,
 // TileLoader, Geo) as MLX generated it, with MLX's headers inlined as it compiled them
 // (https://github.com/ml-explore/mlx: steel/gemm/nax.h, utils.h, bf16.h, fp4.h, fp8.h).
-// Changed by the Jucee authors: the GGUF Q4_K and MXFP4 quantizations and their tile loaders (Q4KQ, MxQ,
+// Changed by the Orchard authors: the GGUF Q4_K and MXFP4 quantizations and their tile loaders (Q4KQ, MxQ,
 // TileLoader<Q4KQ, ...>), routed_seg (gather_seg with each row's float partial stored at its token and slot),
 // tile_of and the tile list built from the routed counts, and the entry kernels at the end.
 typedef half float16_t;

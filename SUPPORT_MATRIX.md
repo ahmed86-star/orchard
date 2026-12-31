@@ -69,8 +69,8 @@ its routed experts redone). A blank cell is a figure the sources do not give.
 DeepSeek V4 Flash (`ds4f-*`) is not in the release: the app's Downloads does
 not list it and its targets download by hand; no gate runs it; its files stay
 listed because the engine keeps the code DeepSeek V4.1 Flash shares with it.
-Release model and companion targets download from Jucee's Hugging Face mirrors
-under `jucee/*`.
+Release model and companion targets download from the Jucee project's Hugging Face mirrors
+under `jucee/*` on Hugging Face.
 
 | Target | Model | Routed experts (gate/up · down) | Rest | File | Measured | Resident |
 | --- | --- | --- | --- | ---: | ---: | ---: |
@@ -110,7 +110,7 @@ under `jucee/*`.
 
 | Recipe | Starts from | Change | Measured |
 | --- | --- | --- | ---: |
-| [`recipes/glm53-flash-q4-q8attn.sh`](recipes/glm53-flash-q4-q8attn.sh) | Upstream GLM 5.3 Flash Q4 | KDA q/k/v/output and the output head `BF16` → `Q8_0` (137 tensors) | 173.23 |
+| [`engine/recipes/glm53-flash-q4-q8attn.sh`](engine/recipes/glm53-flash-q4-q8attn.sh) | Upstream GLM 5.3 Flash Q4 | KDA q/k/v/output and the output head `BF16` → `Q8_0` (137 tensors) | 173.23 |
 
 ### 1.3 Companion files: drafters and vision encoders
 
@@ -152,8 +152,8 @@ suite ([`engine/gguf-tools/README.md`](engine/gguf-tools/README.md)).
 | GLM (any) | `gguf_bf16_to_q8_0.py` | Moves chosen `BF16` tensors to `Q8_0` (the recipe above) |
 | Qwen3.8 Flash Next | `qwen4_exp_convert.py` | `--outtype q8_0\|f32`; `--experts q8_0\|mxfp4\|q4_k\|f32`; `--experts-down`; `--hc-type f16\|f32\|q8_0`; `--indexer bf16\|f16\|q8_0\|f32`; `--dense-q4` over `linear-attention`, `full-attention`, `shared-expert`, `embedding`, `output`, `ple`, `mtp` or `all` |
 | Qwen3.8 Flash Next | `qwen4_iq2.py` | `IQ2_XXS` gate/up; `--projection down` for padded `Q2_K` down |
-| Amazon Ergo | `ergo_mxfp4_convert.py`, `ergo_fresh_mux.py`, `gguf_split_file.py`, `dspark_convert.py` | Lossless 15-shard MXFP4 GGUF repacking from `Amazon-FMR/Ergo` (`recipes/ergo-mxfp4/ergo-mxfp4.sh`); 10-shard IQ2_XXS/MXFP4 Fresh tier muxing (`recipes/ergo-iq2-mxfp4/ergo-iq2-mxfp4.sh`); Q8_0 dense projection conversion (`recipes/ergo-q2-dense-q8.sh`) and 8-shard DenseQ8 splitting (`gguf_split_file.py`); Q8_0 DSpark drafter conversion from `Amazon-FMR/Ergo-dspark` (`recipes/ergo-dspark/ergo-dspark-q8.sh`) |
-| Muse Spark Open | `muse_spark_mxfp4_convert.py` | 10-shard MXFP4 (layers 1 to 60) + Q8_0 (layers 0, 61 and dense) GGUF repacking from `intel-ai/Muse-Spark-Open-816B-A42B-MXFP4` (`recipes/muse-spark-mxfp4/muse-spark-mxfp4.sh`) |
+| Amazon Ergo | `ergo_mxfp4_convert.py`, `ergo_fresh_mux.py`, `gguf_split_file.py`, `dspark_convert.py` | Lossless 15-shard MXFP4 GGUF repacking from `Amazon-FMR/Ergo` (`engine/recipes/ergo-mxfp4/ergo-mxfp4.sh`); 10-shard IQ2_XXS/MXFP4 Fresh tier muxing (`engine/recipes/ergo-iq2-mxfp4/ergo-iq2-mxfp4.sh`); Q8_0 dense projection conversion (`engine/recipes/ergo-q2-dense-q8.sh`) and 8-shard DenseQ8 splitting (`gguf_split_file.py`); Q8_0 DSpark drafter conversion from `Amazon-FMR/Ergo-dspark` (`engine/recipes/ergo-dspark/ergo-dspark-q8.sh`) |
+| Muse Spark Open | `muse_spark_mxfp4_convert.py` | 10-shard MXFP4 (layers 1 to 60) + Q8_0 (layers 0, 61 and dense) GGUF repacking from `intel-ai/Muse-Spark-Open-816B-A42B-MXFP4` (`engine/recipes/muse-spark-mxfp4/muse-spark-mxfp4.sh`) |
 
 ---
 
@@ -196,11 +196,11 @@ What fits where, from the guides (resident unless noted):
 
 | Backend | Hardware | Build | Notes |
 | --- | --- | --- | --- |
-| **Metal** | Apple Silicon Macs; fast paths for M3 and M5 (including the M5 tensor units) chosen automatically | `make` | The only inference backend. The Jucee app bundles this engine |
+| **Metal** | Apple Silicon Macs; fast paths for M3 and M5 (including the M5 tensor units) chosen automatically | `make` | The only inference backend. The Orchard app bundles this engine |
 | **CPU** | Apple Silicon Macs | `make cpu` | A correctness reference for tests and first-token checks, not an inference backend |
 
 The engine's Makefile stops on any host other than macOS, and the binaries offer
-`--metal | --cpu` only. The Jucee app (launcher, supervisor, console) is macOS 15
+`--metal | --cpu` only. The Orchard app (launcher, supervisor, console) is macOS 15
 or later. The `gguf-tools` quantizers are plain C and still build on Linux, so a
 large Linux machine can convert weights; it cannot run them.
 

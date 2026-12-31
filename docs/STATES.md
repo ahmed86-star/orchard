@@ -12,7 +12,7 @@ the code.
 ## A run
 
 Owner: the supervisor (`run_state`, `run_move` and `run_move_allowed` in
-`supervisor/launch.c`). Sent as `state` on `/instance`, and read under the
+`engine/supervisor/launch.c`). Sent as `state` on `/instance`, and read under the
 same names from every other machine's `/instance` (`run_state_from_name`).
 
 | State | Means |
@@ -101,7 +101,7 @@ waits for it can tell a slow cache write from a hang.
 ## The launcher's server
 
 Owner: the launcher (`LauncherState`, `allows` and `move(to:)` in
-`launcher/Sources/Jucee/Server/ServerLauncher.swift`). Shown on the menu's state
+`app/Sources/Orchard/Server/ServerLauncher.swift`). Shown on the menu's state
 line.
 
 | State | Means |

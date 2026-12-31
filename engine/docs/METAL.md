@@ -53,4 +53,4 @@ Do not guess Metal 4 or `MetalPerformancePrimitives` (MPP) signatures, descripto
 - Whole-model Metal execution maps weights lazily via `mmap` and sizes budgets from `iogpu.wired_limit_mb` (falling back to 70% of physical RAM when unset).
 - Multi-Mac runs scale from `N = 2` up to 8 ranks (`--tp-workers N`; see `engine/docs/DISTRIBUTED.md`).
 - `--power` duty-cycle throttling is unsupported on DeepSeek V4.1, GLM-5.3, and Qwen3.8.
-- Download release models with `engine/download_model.sh --list-tsv` (`engine/docs/MODELS.md`) and run them through the installed Jucee app (`CONTRIBUTING.md`).
+- Download release models with `engine/download_model.sh --list-tsv` (`engine/docs/MODELS.md`) and run them through the installed Orchard app (`CONTRIBUTING.md`).

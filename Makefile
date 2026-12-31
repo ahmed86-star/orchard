@@ -1,13 +1,13 @@
-.PHONY: app dmg jucee-engine lint test clean
+.PHONY: app dmg orchard-engine lint test clean
 
 app:
-	@$(MAKE) -C launcher app
+	@$(MAKE) -C app app
 
 dmg:
-	@$(MAKE) -C launcher dmg
+	@$(MAKE) -C app dmg
 
-jucee-engine:
-	@$(MAKE) -C engine jucee-engine
+orchard-engine:
+	@$(MAKE) -C engine orchard-engine
 
 lint:
 	@scripts/comment-guard.sh worktree
@@ -18,8 +18,8 @@ lint:
 	@scripts/layer-guard.sh check
 
 test:
-	@$(MAKE) -C launcher test
+	@$(MAKE) -C app test
 
 clean:
 	@$(MAKE) -C engine clean
-	@$(MAKE) -C launcher clean
+	@$(MAKE) -C app clean

@@ -21,7 +21,7 @@ def norm(t):
     return re.sub(r"\s+", " ", t).strip()
 
 def fetch(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "jucee-source-quote/1"})
+    req = urllib.request.Request(url, headers={"User-Agent": "orchard-source-quote/1"})
     with urllib.request.urlopen(req, timeout=60) as r:
         return r.read(), r.headers.get("Content-Type", "")
 

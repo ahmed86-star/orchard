@@ -54,7 +54,7 @@ def main():
         port = sock.getsockname()[1]
     base = f"http://127.0.0.1:{port}"
     cmd = [
-        str(root / "jucee-engine"),
+        str(root / "orchard-engine"),
         "-m",
         str(pathlib.Path(args.model).resolve()),
         "--ctx",

@@ -99,12 +99,12 @@ def main():
     p.add_argument('--port', type=int, default=18946)
     p.add_argument('--coding-context', action='store_true')
     a = p.parse_args()
-    if subprocess.run(['pgrep', '-x', 'jucee-engine'], capture_output=True).returncode == 0:
-        raise RuntimeError('Another local jucee-engine is running')
+    if subprocess.run(['pgrep', '-x', 'orchard-engine'], capture_output=True).returncode == 0:
+        raise RuntimeError('Another local orchard-engine is running')
     try:
         with urllib.request.urlopen('http://127.0.0.1:8000/instance', timeout=2) as r:
             if json.load(r)['state'] not in ('off', 'failed'):
-                raise RuntimeError('Jucee is not idle')
+                raise RuntimeError('Orchard is not idle')
     except OSError:
         pass
     a.output.mkdir(parents=True, exist_ok=True)
@@ -123,7 +123,7 @@ def main():
     for label, root in roots.items():
         manifest['builds'][label] = {'commit': subprocess.check_output(
             ['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip(),
-            'binary_sha256': hashlib.sha256((root / 'jucee-engine').read_bytes()).hexdigest()}
+            'binary_sha256': hashlib.sha256((root / 'orchard-engine').read_bytes()).hexdigest()}
     def save():
         (a.output / 'results.json').write_text(json.dumps(manifest, indent=2) + '\n')
     save()
@@ -134,7 +134,7 @@ def main():
             order = ('baseline', 'candidate') if ci % 2 == 0 else ('candidate', 'baseline')
             for variant in order:
                 label = f'{model}-{context}-{variant}'
-                argv = [str(roots[variant] / 'jucee-engine'), '--model', str(targets[model]),
+                argv = [str(roots[variant] / 'orchard-engine'), '--model', str(targets[model]),
                         '--ctx', '131072', '--host', '127.0.0.1', '--port', str(a.port),
                         '--spec-prefill', '--spec-prefill-model',
                         str(a.models_dir / 'Qwen3.5-0.8B-Q4_K_M.gguf'),

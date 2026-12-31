@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check cross-repo architecture parity, console/engine/launcher contracts, and notice hygiene.
+"""Check cross-repo architecture parity, app/console/engine/launcher contracts, and notice hygiene.
 
 Usage:
     python3 scripts/repo-lint.py [--help]
@@ -14,16 +14,16 @@ import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SUPERVISOR_CONTROL_ONLY = frozenset({
-    "supervisor/access.c",
-    "supervisor/bench.c",
-    "supervisor/catalog_meta.c",
-    "supervisor/console.c",
-    "supervisor/metrics.c",
-    "supervisor/pages.c",
-    "supervisor/restore.c",
-    "supervisor/setup.c",
-    "supervisor/share.c",
-    "supervisor/update.c",
+    "engine/supervisor/access.c",
+    "engine/supervisor/bench.c",
+    "engine/supervisor/catalog_meta.c",
+    "engine/supervisor/console.c",
+    "engine/supervisor/metrics.c",
+    "engine/supervisor/pages.c",
+    "engine/supervisor/restore.c",
+    "engine/supervisor/setup.c",
+    "engine/supervisor/share.c",
+    "engine/supervisor/update.c",
 })
 ALLOWED_CPP = frozenset({
     "engine/gguf-tools/quality-testing/score_llama.cpp",
@@ -123,13 +123,13 @@ def check_arch_parity(errors):
         return
     ds4_arches = set(re.findall(r'\{\s*"([^"]+)"\s*,', m.group(1))) | {"deepseek4"}
 
-    gguf_h = read_text("supervisor/gguf.h")
+    gguf_h = read_text("engine/supervisor/gguf.h")
     gguf_arches = set(re.findall(r'strcmp\(arch,\s*"([^"]+)"\)\s*==\s*0', gguf_h))
     if "gguf_arch_is_hy4" in gguf_h:
         gguf_arches.update(re.findall(r'#define\s+GGUF_HY4\w*\s+"([^"]+)"', gguf_h))
     missing_gguf = sorted(ds4_arches - gguf_arches)
     if missing_gguf:
-        errors.append(f"supervisor/gguf.h: gguf_arch_supported missing ds4_families arches: {', '.join(missing_gguf)}")
+        errors.append(f"engine/supervisor/gguf.h: gguf_arch_supported missing ds4_families arches: {', '.join(missing_gguf)}")
 
     gr = load_module("gate_reach_lint", "scripts/gate_reach.py")
     gr_arches = set(gr.FAMILY_OF_ARCH)
@@ -177,7 +177,7 @@ def check_arch_parity(errors):
             errors.append(f"scripts/layer-guard.sh: missing model dirs in cross-family grep: {', '.join(missing_lg)}")
 
     tsv_drafters = {}
-    for line in read_text("supervisor/defaults.tsv").splitlines():
+    for line in read_text("engine/supervisor/defaults.tsv").splitlines():
         if not line.strip() or line.startswith("#"):
             continue
         cols = line.split("\t")
@@ -185,7 +185,7 @@ def check_arch_parity(errors):
             tsv_drafters.setdefault(cols[1], set()).add(cols[4])
     missing_tsv = sorted((non_draft - {"hy4"}) - set(tsv_drafters))
     if missing_tsv:
-        errors.append(f"supervisor/defaults.tsv: missing drafter rows for arches: {', '.join(missing_tsv)}")
+        errors.append(f"engine/supervisor/defaults.tsv: missing drafter rows for arches: {', '.join(missing_tsv)}")
 
     dc = read_text("scripts/defaults-check.py")
     m_sw = re.search(r"SWITCH\s*=\s*(\{.*?\})", dc, re.S)
@@ -214,7 +214,7 @@ def check_arch_parity(errors):
 def check_supervisor_gate_reach(errors):
     gr = load_module("gate_reach_sup", "scripts/gate_reach.py")
     known = set(gr.SHAPES_ENGINE) | set(gr.PLANS_NOT_RUNS) | SUPERVISOR_CONTROL_ONLY
-    sup_c = set(git_ls("supervisor/*.c"))
+    sup_c = set(git_ls("engine/supervisor/*.c"))
     unknown = sorted(sup_c - known)
     if unknown:
         errors.append(f"scripts/gate_reach.py / repo-lint.py: unclassified supervisor files: {', '.join(unknown)}")
@@ -225,7 +225,7 @@ def check_supervisor_gate_reach(errors):
 
 def check_console_contracts(errors):
     uppercase_hits = 0
-    for rel in ("console/index.html", "console/styles.css", "console/app.js"):
+    for rel in ("app/console/index.html", "app/console/styles.css", "app/console/app.js"):
         text = read_text(rel)
         for lineno, line in enumerate(text.splitlines(), 1):
             for m in re.finditer(r"https?://[^\s'\"`<>)]*", line):
@@ -235,16 +235,16 @@ def check_console_contracts(errors):
                 if url in ("http://", "https://"):
                     continue
                 errors.append(f"{rel}:{lineno}: external URL violates offline-LAN console rule (`{url}`)")
-            if rel in ("console/index.html", "console/app.js") and re.search(r'<input[^>]*type=["\']file["\']', line, re.I):
+            if rel in ("app/console/index.html", "app/console/app.js") and re.search(r'<input[^>]*type=["\']file["\']', line, re.I):
                 if 'id="chat-image-file"' not in line:
                     errors.append(f"{rel}:{lineno}: unexpected <input type=\"file\"> outside chat-image-file")
-            if rel == "console/app.js" and re.search(r"(?<![.\w])(?:window\.)?(?:alert|confirm|prompt)\s*\(", line):
-                errors.append(f"{rel}:{lineno}: blocking browser dialog call is forbidden in console/app.js")
-            if rel == "console/styles.css" and re.search(r"text-transform\s*:\s*uppercase", line, re.I):
+            if rel == "app/console/app.js" and re.search(r"(?<![.\w])(?:window\.)?(?:alert|confirm|prompt)\s*\(", line):
+                errors.append(f"{rel}:{lineno}: blocking browser dialog call is forbidden in app/console/app.js")
+            if rel == "app/console/styles.css" and re.search(r"text-transform\s*:\s*uppercase", line, re.I):
                 uppercase_hits += 1
     if uppercase_hits > ALLOWED_CONSOLE_UPPERCASE:
         errors.append(
-            f"console/styles.css: {uppercase_hits} text-transform: uppercase rules exceed baseline {ALLOWED_CONSOLE_UPPERCASE} (no new uppercase shouting)"
+            f"app/console/styles.css: {uppercase_hits} text-transform: uppercase rules exceed baseline {ALLOWED_CONSOLE_UPPERCASE} (no new uppercase shouting)"
         )
 
 
@@ -341,7 +341,7 @@ def check_ds4_invariants(errors):
                 f"{fixture}: active family `{fam}` must provide a header-only planner memory fixture (*_graph_bytes.json)"
             )
 
-    sets_tsv = read_text("bench/sets.tsv").splitlines()
+    sets_tsv = read_text("app/bench/sets.tsv").splitlines()
     official_by_arch = {}
     for line in sets_tsv:
         if not line or line.startswith("#"):
@@ -356,51 +356,51 @@ def check_ds4_invariants(errors):
         matched = [(a, official_by_arch[a]) for a in arches_by_fam.get(fam, []) if a in official_by_arch]
         if not matched:
             errors.append(
-                f"bench/sets.tsv: release family `{fam}` has no *-official score set registered (keep in NONRELEASE_DIRS until baseline exists)"
+                f"app/bench/sets.tsv: release family `{fam}` has no *-official score set registered (keep in NONRELEASE_DIRS until baseline exists)"
             )
             continue
         for arch, rel_data in matched:
-            data_path = os.path.join(REPO, "bench", rel_data)
+            data_path = os.path.join(REPO, "app", "bench", rel_data)
             if not os.path.exists(data_path):
-                errors.append(f"bench/{rel_data}: official score dataset for `{arch}` is missing")
+                errors.append(f"app/bench/{rel_data}: official score dataset for `{arch}` is missing")
 
 
 def check_launcher_and_notices(errors):
-    plist_path = os.path.join(REPO, "launcher/Resources/Info.plist")
+    plist_path = os.path.join(REPO, "app/Resources/Info.plist")
     with open(plist_path, "rb") as f:
         info = plistlib.load(f)
-    if info.get("CFBundleIdentifier") != "com.jucee.launcher":
-        errors.append(f"launcher/Resources/Info.plist: CFBundleIdentifier is {info.get('CFBundleIdentifier')!r}")
+    if info.get("CFBundleIdentifier") != "io.github.ahmed86-star.orchard.launcher":
+        errors.append(f"app/Resources/Info.plist: CFBundleIdentifier is {info.get('CFBundleIdentifier')!r}")
     if info.get("LSUIElement") is not True:
-        errors.append("launcher/Resources/Info.plist: LSUIElement must be true")
+        errors.append("app/Resources/Info.plist: LSUIElement must be true")
     ats = info.get("NSAppTransportSecurity") or {}
     if ats.get("NSAllowsLocalNetworking") is not True:
-        errors.append("launcher/Resources/Info.plist: NSAllowsLocalNetworking must be true")
+        errors.append("app/Resources/Info.plist: NSAllowsLocalNetworking must be true")
     bonjour = info.get("NSBonjourServices") or []
     if "_ds4._tcp" not in bonjour:
-        errors.append("launcher/Resources/Info.plist: NSBonjourServices must include _ds4._tcp")
+        errors.append("app/Resources/Info.plist: NSBonjourServices must include _ds4._tcp")
 
     notices = read_text("THIRD_PARTY_NOTICES.md")
-    lmk = read_text("launcher/Makefile")
+    lmk = read_text("app/Makefile")
     m_omp = re.search(r"^OMP_VERSION\s*:=\s*(\S+)", lmk, re.M)
     if m_omp and m_omp.group(1) not in notices:
-        errors.append(f"THIRD_PARTY_NOTICES.md: missing OMP_VERSION {m_omp.group(1)} from launcher/Makefile")
+        errors.append(f"THIRD_PARTY_NOTICES.md: missing OMP_VERSION {m_omp.group(1)} from app/Makefile")
 
-    resolved = json.loads(read_text("launcher/Package.resolved"))
+    resolved = json.loads(read_text("app/Package.resolved"))
     for pin in resolved.get("pins", []):
         if pin.get("identity") == "swiftterm":
             ver = (pin.get("state") or {}).get("version")
             if ver and f"v{ver}" not in notices and ver not in notices:
-                errors.append(f"THIRD_PARTY_NOTICES.md: missing SwiftTerm version {ver} from launcher/Package.resolved")
+                errors.append(f"THIRD_PARTY_NOTICES.md: missing SwiftTerm version {ver} from app/Package.resolved")
 
     for rel in ("LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "engine/LICENSE",
-                "engine/third_party/iris/LICENSE", "console/OFL-Fredoka.txt", "bench/code-LICENSE.txt"):
+                "engine/third_party/iris/LICENSE", "app/console/OFL-Fredoka.txt", "app/bench/code-LICENSE.txt"):
         if not os.path.exists(os.path.join(REPO, rel)):
             errors.append(f"missing bundled license file: {rel}")
 
 
 def parse_package_metadata():
-    text = read_text("supervisor/catalog_meta.c")
+    text = read_text("engine/supervisor/catalog_meta.c")
     m = re.search(r"static\s+const\s+package_meta\s+package_metadata\[\]\s*=\s*\{(.*?)\n\};", text, re.S)
     if not m:
         return None
@@ -446,7 +446,7 @@ def parse_package_metadata():
 
 
 def parse_package_replaces():
-    text = read_text("supervisor/catalog_meta.c")
+    text = read_text("engine/supervisor/catalog_meta.c")
     m = re.search(r"static\s+const\s+package_replace\s+package_replaces\[\]\s*=\s*\{(.*?)\n\};", text, re.S)
     if not m:
         return None
@@ -583,7 +583,7 @@ def check_downloader_and_catalogs(errors):
 
     packages = parse_package_metadata()
     if packages is None:
-        errors.append("supervisor/catalog_meta.c: could not parse package_metadata[] table")
+        errors.append("engine/supervisor/catalog_meta.c: could not parse package_metadata[] table")
     else:
         vision_fams = ds4_vision_families()
         for pid, (vision_id, _support_id) in sorted(packages.items()):
@@ -591,15 +591,15 @@ def check_downloader_and_catalogs(errors):
                 continue
             if vision_id not in all_dl_ids:
                 errors.append(
-                    f"supervisor/catalog_meta.c: package `{pid}` references vision target `{vision_id}` missing from engine/download_model.sh"
+                    f"engine/supervisor/catalog_meta.c: package `{pid}` references vision target `{vision_id}` missing from engine/download_model.sh"
                 )
             elif pid in offered_id_set and vision_id not in offered_id_set:
                 errors.append(
-                    f"supervisor/catalog_meta.c: shipped package `{pid}` references vision target `{vision_id}` missing from engine/download_model.sh --list-tsv"
+                    f"engine/supervisor/catalog_meta.c: shipped package `{pid}` references vision target `{vision_id}` missing from engine/download_model.sh --list-tsv"
                 )
         for tid in runnable_ids:
             if tid not in packages:
-                errors.append(f"supervisor/catalog_meta.c: shipped runnable target `{tid}` missing from package_metadata[]")
+                errors.append(f"engine/supervisor/catalog_meta.c: shipped runnable target `{tid}` missing from package_metadata[]")
                 continue
             fam = next((f for pfx, f in CATALOG_PREFIX_TO_FAMILY if tid.startswith(pfx)), None)
             if fam is None:
@@ -607,29 +607,29 @@ def check_downloader_and_catalogs(errors):
             vision_id, _ = packages[tid]
             if fam in vision_fams and not vision_id:
                 errors.append(
-                    f"supervisor/catalog_meta.c: shipped package `{tid}` (family `{fam}` implements vision in engine/models/{fam}/) has empty vision download ID"
+                    f"engine/supervisor/catalog_meta.c: shipped package `{tid}` (family `{fam}` implements vision in engine/models/{fam}/) has empty vision download ID"
                 )
 
     replaces = parse_package_replaces()
     if replaces is None:
-        errors.append("supervisor/catalog_meta.c: could not parse package_replaces[] table")
+        errors.append("engine/supervisor/catalog_meta.c: could not parse package_replaces[] table")
     else:
         for rid, role, fname in replaces:
             if rid not in all_dl_ids:
                 errors.append(
-                    f"supervisor/catalog_meta.c: package_replaces[] target `{rid}` missing from engine/download_model.sh"
+                    f"engine/supervisor/catalog_meta.c: package_replaces[] target `{rid}` missing from engine/download_model.sh"
                 )
             if role not in ("model", "support", "vision"):
                 errors.append(
-                    f"supervisor/catalog_meta.c: package_replaces[] target `{rid}` has invalid role `{role}`"
+                    f"engine/supervisor/catalog_meta.c: package_replaces[] target `{rid}` has invalid role `{role}`"
                 )
             if not fname or "/" in fname or "\\" in fname:
                 errors.append(
-                    f"supervisor/catalog_meta.c: package_replaces[] target `{rid}` has invalid basename `{fname}`"
+                    f"engine/supervisor/catalog_meta.c: package_replaces[] target `{rid}` has invalid basename `{fname}`"
                 )
             elif fname in active_files:
                 errors.append(
-                    f"supervisor/catalog_meta.c: package_replaces[] file `{fname}` collides with an active download_model.sh output"
+                    f"engine/supervisor/catalog_meta.c: package_replaces[] file `{fname}` collides with an active download_model.sh output"
                 )
 
     for doc in ("SUPPORT_MATRIX.md", "engine/docs/MODELS.md"):
@@ -640,13 +640,13 @@ def check_downloader_and_catalogs(errors):
         if missing:
             errors.append(f"{doc}: missing download_model.sh --list-tsv targets: {', '.join(missing)}")
 
-    recipes_path = os.path.join(REPO, "recipes/README.md")
+    recipes_path = os.path.join(REPO, "engine/recipes/README.md")
     if os.path.exists(recipes_path):
-        recipes_doc = read_text("recipes/README.md")
-        for sh_file in git_ls("recipes/*.sh", "recipes/*/*.sh"):
-            rel = sh_file[len("recipes/"):]
+        recipes_doc = read_text("engine/recipes/README.md")
+        for sh_file in git_ls("engine/recipes/*.sh", "engine/recipes/*/*.sh"):
+            rel = sh_file[len("engine/recipes/"):]
             if rel not in recipes_doc and os.path.basename(rel) not in recipes_doc:
-                errors.append(f"recipes/README.md: missing recipe script `{rel}`")
+                errors.append(f"engine/recipes/README.md: missing recipe script `{rel}`")
 
     bh_mod = load_module("generate_block_hashes_lint", "engine/gguf-tools/generate_block_hashes.py")
     errors.extend(bh_mod.verify_manifest(

@@ -19,7 +19,7 @@ if (module.paths[0] !== jsdomDir) module.paths.unshift(jsdomDir);
 const { JSDOM, VirtualConsole } = require('jsdom');
 let win = null;
 
-const DIR = path.join(__dirname, '..', 'console');
+const DIR = path.join(__dirname, '..', 'app', 'console');
 const MODE = process.argv[2] || '--fixtures';
 const LIVE = (MODE === '--fixtures' || MODE === '--nomodel') ? null : process.argv[3];
 if (MODE !== '--fixtures' && MODE !== '--nomodel' && !LIVE) {
@@ -182,12 +182,12 @@ const fixture = {
   seedBlend: null,
   seedChat: null,
   logs: {
-    node: 'c3db55a17267f12d', name: 'macbook', path: '~/.jucee/supervisor.log',
+    node: 'c3db55a17267f12d', name: 'macbook', path: '~/.orchard/supervisor.log',
     bytes: 4096, runOffset: 1024, truncated: false, all: false,
     text: 'old run: metal backend unavailable\n'
         + 'ds4: Metal device Apple M5 Max, 128.00 GiB RAM\n'
         + 'ds4: metal backend initialized for graph diagnostics\n'
-        + 'jucee-engine: listening on http://127.0.0.1:8000\n',
+        + 'orchard-engine: listening on http://127.0.0.1:8000\n',
   },
   peers: JSON.parse(fs.readFileSync(path.join(DIR, 'mock/peers.json'), 'utf8')),
   localBuild: null,
@@ -349,7 +349,7 @@ function fixtureFetch(url, opts) {
     fixture.loginAsked = (fixture.loginAsked || 0) + 1;
     (fixture.loginPaths = fixture.loginPaths || []).push(method + ' ' + p);
     return send(401, { error: { type: 'login_required', code: 'login_required',
-      message: 'this Jucee is in a cluster: log in with its API key, or send it as Authorization: Bearer' } });
+      message: 'this Orchard is in a cluster: log in with its API key, or send it as Authorization: Bearer' } });
   }
   if (p === 'cluster/apikey' && method === 'DELETE') {
     fixture.apiKeyRemoved = (fixture.apiKeyRemoved || 0) + 1;
@@ -363,7 +363,7 @@ function fixtureFetch(url, opts) {
     return send(200, { apiKey: sent.key, own: true, madeCluster: false, told: 1, others: 1 });
   }
   if (p === 'cluster/apikey') {
-    return fixture.apiKey === '' ? send(404, { error: { type: 'not_in_cluster', code: 'not_in_cluster', message: 'this Jucee is in no cluster' } })
+    return fixture.apiKey === '' ? send(404, { error: { type: 'not_in_cluster', code: 'not_in_cluster', message: 'this Orchard is in no cluster' } })
       : send(200, { apiKey: fixture.apiKey || 'k7m2-x9pd-hw3r-4qvt', own: !!fixture.apiKeySet });
   }
   if (p === 'cluster/apikey/new' && method === 'POST') {
@@ -432,7 +432,7 @@ function fixtureFetch(url, opts) {
       if (action === 'share') {
         (fixture.shareSends = fixture.shareSends || []).push({ id, url: p, method, type, body: sent });
         const a = fixture.shareAnswer
-          || { status: 200, body: { code: 201, id: 'abcdefgh23', link: 'https://jucee.ai/benchmarks/#run=abcdefgh23' } };
+          || { status: 200, body: { code: 201, id: 'abcdefgh23', link: 'https://github.com/ahmed86-star/orchard/benchmarks/#run=abcdefgh23' } };
         if (a.throws) return Promise.reject(new TypeError('Failed to fetch'));
         if (a.hold) return a.hold.then(() => send(a.status, a.body));
         return send(a.status, a.body);
@@ -527,7 +527,7 @@ function fixtureFetch(url, opts) {
     }
     if (p === 'cluster/port' || p === 'cluster-port.json') return send(200, { port: fixture.port || 8000 });
     if (p === 'cluster/host' || p === 'cluster-host.json') {
-      const h = fixture.clusterHost !== undefined ? fixture.clusterHost : 'jucee';
+      const h = fixture.clusterHost !== undefined ? fixture.clusterHost : 'orchard';
       return send(200, { host: h, fqdn: h ? h + '.local' : '', epoch: 1, active: !!fixture.clusterHostActive, conflict: false });
     }
     if (p === 'cluster/thunderbolt') return send(200, fixture.tbStatus || { active: false, done: false, macs: [] });
@@ -811,7 +811,7 @@ function fixtureFetch(url, opts) {
       return send(202, { state: 'starting', downloading: true });
     }
     fixture.instance = { ...fixture.instance, state: 'starting', modelId: entry.id, port: 8000,
-      uptimeSeconds: 3.2, processId: 41207, log: 'jucee-engine: loading ' + entry.model + '\n' };
+      uptimeSeconds: 3.2, processId: 41207, log: 'orchard-engine: loading ' + entry.model + '\n' };
     entry.running = true;
     return send(202, Object.assign({ state: 'starting' },
       fixture.workers ? { workers: fixture.workers } : {}));
@@ -843,7 +843,7 @@ function fixtureFetch(url, opts) {
     const entry = fixture.models.models.find((m) => m.id === body.modelId);
     if (!entry) return send(404, { error: { message: 'no model named ' + body.modelId + ' in the registry' } });
     fixture.instance = { ...fixture.instance, state: 'starting', modelId: entry.id, port: 8000,
-      uptimeSeconds: 1.1, processId: 5150, log: 'jucee-engine: loading ' + entry.model + '\n' };
+      uptimeSeconds: 1.1, processId: 5150, log: 'orchard-engine: loading ' + entry.model + '\n' };
     fixture.models.models.forEach((m) => { m.running = m.id === entry.id; });
     return send(202, Object.assign({ state: 'starting' },
       fixture.workers ? { workers: fixture.workers } : {}));
@@ -1341,13 +1341,13 @@ async function railSuite() {
     if (!LIVE && !PLAIN && !LEGACY && !READONLY) {
       const update = $('#rail-update');
       const savedWebkit = win.webkit;
-      const savedFlag = win.juceeSetupWindow;
+      const savedFlag = win.orchardSetupWindow;
       const msgs = [];
       try {
-        win.juceeSetupWindow = true;
-        win.webkit = { messageHandlers: { juceeSetup: { postMessage: (m) => msgs.push(m) } } };
+        win.orchardSetupWindow = true;
+        win.webkit = { messageHandlers: { orchardSetup: { postMessage: (m) => msgs.push(m) } } };
         fixture.release = { tag: 'v1.4.0', state: 'ready',
-          notes: 'https://github.com/example/jucee/releases/tag/v1.4.0' };
+          notes: 'https://github.com/example/orchard/releases/tag/v1.4.0' };
         await until(() => !update.hidden);
         ok('a newer release, checked, is a button at the sidebar\u2019s foot that names it',
           !update.hidden && !update.disabled && update.closest('.rail-foot')
@@ -1365,9 +1365,9 @@ async function railSuite() {
           msgs.length === 1 && msgs[0] === 'update:v1.4.0',
           JSON.stringify(msgs));
         msgs.length = 0;
-        win.juceeSetupWindow = false;
+        win.orchardSetupWindow = false;
         fixture.release = { tag: 'v1.4.1', state: 'ready',
-          notes: 'https://github.com/example/jucee/releases/tag/v1.4.1' };
+          notes: 'https://github.com/example/orchard/releases/tag/v1.4.1' };
         await until(() => !update.disabled && $('#rail-update-label').textContent === 'Update to v1.4.1');
         update.click();
         await until(() => $('#rail-update-label').textContent === 'Installs when idle');
@@ -1376,7 +1376,7 @@ async function railSuite() {
           'installs=' + fixture.releaseInstalls + ' msgs=' + JSON.stringify(msgs));
       } finally {
         win.webkit = savedWebkit;
-        win.juceeSetupWindow = savedFlag;
+        win.orchardSetupWindow = savedFlag;
         delete fixture.release;
       }
       await until(() => update.hidden);
@@ -1395,7 +1395,7 @@ async function railSuite() {
           id: 'bench-2026-12',
           title: 'Community Benchmarks',
           text: 'See how your Mac compares with others.',
-          href: 'https://jucee.ai/benchmarks/',
+          href: 'https://github.com/ahmed86-star/orchard/benchmarks/',
           cta: 'View benchmarks',
         };
         await until(() => wrap && !wrap.hidden && titleEl.textContent === 'Community Benchmarks');
@@ -1404,7 +1404,7 @@ async function railSuite() {
             && titleEl.textContent === 'Community Benchmarks'
             && textEl.textContent === 'See how your Mac compares with others.'
             && !ctaEl.hidden && ctaEl.textContent === 'View benchmarks'
-            && ctaEl.getAttribute('href') === 'https://jucee.ai/benchmarks/'
+            && ctaEl.getAttribute('href') === 'https://github.com/ahmed86-star/orchard/benchmarks/'
             && ctaEl.getAttribute('target') === '_blank',
           JSON.stringify({ hidden: wrap.hidden, title: titleEl.textContent, text: textEl.textContent, ctaHidden: ctaEl.hidden, cta: ctaEl.textContent, href: ctaEl.getAttribute('href') }));
 
@@ -1468,7 +1468,7 @@ async function supervisorSuite() {
 
   fixture.instance = Object.assign({}, fixture.instance, {
     state: 'ready', modelId: 'deepseek-v4-flash', port: 8000, processId: 41207,
-    uptimeSeconds: 1000.1, log: 'jucee-engine: ready\n',
+    uptimeSeconds: 1000.1, log: 'orchard-engine: ready\n',
   });
   fixture.models.models.forEach((m) => { m.running = m.id === 'deepseek-v4-flash'; });
   await sleep(1400);
@@ -4076,7 +4076,7 @@ async function fetchSuite() {
     const aboutText = $('#engine-about').textContent.replace(/\s+/g, ' ').trim();
     let gitOK, timeOK;
     if (MODE === '--fixtures') {
-      gitOK = /jucee-supervisor-9f2c41a07/.test(aboutText);
+      gitOK = /orchard-supervisor-9f2c41a07/.test(aboutText);
       timeOK = /Feb\s+6 2026/.test(aboutText);
     } else {
       let build = null;
@@ -4101,30 +4101,30 @@ async function fetchSuite() {
         .find((r) => /App version/.test(r.textContent));
     }
     if (MODE === '--fixtures') {
-      fixture.engine = { communityUpload: 'false', kvMemCache: '5GB' };
+      fixture.engine = { communityUpload: 'true', kvMemCache: '5GB' };
       gear.click(); await sleep(200); gear.click(); await sleep(700);
       const upload = () => $('#engine-communityUpload');
-      const shownOff = !!upload() && upload().checked === false;
+      const shownOn = !!upload() && upload().checked === true;
       const resetOpen = $('#engine-reset').disabled === false;
       $('#engine-reset').click();
-      const resetKeeps = !!upload() && upload().checked === false && $('#engine-kvMemCache').value === '';
+      const resetKeeps = !!upload() && upload().checked === true && $('#engine-kvMemCache').value === '';
       $('#engine-cancel').click();
-      fixture.engine = { communityUpload: 'false' };
+      fixture.engine = { communityUpload: 'true' };
       gear.click(); await sleep(200); gear.click(); await sleep(700);
       const resetIdle = $('#engine-reset').disabled === true;
       fixture.engine = {};
       gear.click(); await sleep(200); gear.click(); await sleep(700);
-      const defaultOn = !!upload() && upload().checked === true;
+      const defaultOff = !!upload() && upload().checked === false;
       const nav = $$('#engine-nav a').map((a) => a.textContent);
-      upload().checked = false;
+      upload().checked = true;
       $('#engine-form').dispatchEvent(new win.Event('input', { bubbles: true }));
       $('#engine-save').click();
       await sleep(700);
-      const sentOff = !!fixture.lastEngineBody && fixture.lastEngineBody.communityUpload === 'false';
+      const sentOn = !!fixture.lastEngineBody && fixture.lastEngineBody.communityUpload === 'true';
       const savedNote = $('#engine-foot-note') ? $('#engine-foot-note').textContent : '';
-      ok('Upload finished benchmarks is on unless turned off, turning it off saves false, and Reset to defaults leaves it as it is',
-        shownOff && resetOpen && resetKeeps && resetIdle && defaultOn && sentOff && nav.includes('Community Benchmarks'),
-        JSON.stringify({ shownOff, resetOpen, resetKeeps, resetIdle, defaultOn, sentOff, nav, savedNote }));
+      ok('Upload finished benchmarks is off unless turned on, turning it on saves true, and Reset to defaults leaves it as it is',
+        shownOn && resetOpen && resetKeeps && resetIdle && defaultOff && sentOn && nav.includes('Community Benchmarks'),
+        JSON.stringify({ shownOn, resetOpen, resetKeeps, resetIdle, defaultOff, sentOn, nav, savedNote }));
     }
     if (MODE === '--fixtures') {
       fixture.engine = { kvMemCache: '5GB', kvDiskSpaceMb: '8192' };
@@ -4294,7 +4294,7 @@ async function fetchSuite() {
       ok("discard restores the saved value; only the engine\\u2019s real defaults appear inside fields",
         ($('#engine-kvMemCache').value === '8' && $('#engine-actions').hidden)
         && ($('#engine-kvMemCache').placeholder === '0' && $('#engine-batchedSession').placeholder === '2'
-        && $('#engine-kvDiskDir').placeholder === '~/Library/Caches/jucee'
+        && $('#engine-kvDiskDir').placeholder === '~/Library/Caches/orchard'
         && $('#engine-kvDiskSpaceMb').placeholder === '4' && $('#engine-kvCacheMinTokens').placeholder === '512'
         && $('#engine-ttl').placeholder === '1800'));
       const ttlPanel = $('#engine-ttl').closest('.panel');
@@ -4385,7 +4385,7 @@ async function fetchSuite() {
 async function idleMachineSuite() {
   {
     const terminalMessages = [];
-    win.webkit = { messageHandlers: { juceeTerminal: { postMessage: (message) => terminalMessages.push(message) } } };
+    win.webkit = { messageHandlers: { orchardTerminal: { postMessage: (message) => terminalMessages.push(message) } } };
     $('#tab-chat').click();
     await sleep(700);
     const empty = $('#chat-log .chat-empty');
@@ -5883,7 +5883,7 @@ async function peersSuite() {
           const savedPeersSplit = fixture.peers;
           const selfPeer = (fixture.peers.peers || []).find((p) => p.self);
           const peerB = {
-            name: 'Mac B', nodeId: 'bbbbbbbbbbbbbbbb', host: 'mac-b.local', port: 47291,
+            name: 'Mac B', nodeId: 'bbbbbbbbbbbbbbbb', host: 'mac-b.local', port: 47300,
             model: null, seenSecondsAgo: 1, self: false, offline: false,
             probe: { answered: true, cors: true, pull: null,
                      supervisor: {
@@ -5971,7 +5971,7 @@ async function peersSuite() {
 
           {
             const peerC = {
-              name: 'Mac C', nodeId: 'cccccccccccccccc', host: 'mac-c.local', port: 47291,
+              name: 'Mac C', nodeId: 'cccccccccccccccc', host: 'mac-c.local', port: 47300,
               model: null, seenSecondsAgo: 1, self: false, offline: false,
               probe: { answered: true, cors: true, pull: null,
                        supervisor: {
@@ -6621,7 +6621,7 @@ async function peersSuite() {
 
     const browserHeaderOmpHidden = $('#chat-omp').hidden;
     const ompMessages = [];
-    win.webkit = { messageHandlers: { juceeTerminal: { postMessage: (message) => ompMessages.push(message) } } };
+    win.webkit = { messageHandlers: { orchardTerminal: { postMessage: (message) => ompMessages.push(message) } } };
     fixture.chatWait = 900;
     $('#chat-input').value = 'hi';
     $('#chat-form').dispatchEvent(
@@ -7235,11 +7235,11 @@ async function logsSuite() {
     fixture.logFetches > before, before + ' -> ' + fixture.logFetches);
   await sleep(500);
   const savedLogs = fixture.logs;
-  const wrapped = '09:40:45 ds4-supervisor: 0923 09:40:45 jucee-engine: prefill chunk 17/17 avg=46.55 t/s';
+  const wrapped = '09:40:45 ds4-supervisor: 0923 09:40:45 orchard-engine: prefill chunk 17/17 avg=46.55 t/s';
   fixture.logs = { ...savedLogs, text: 'previous run\n' + wrapped + '\n'
-    + '09:40:46 ds4-supervisor: launch: the engine is given: jucee-engine --ctx 8192\n'
-    + '09:40:48 jucee-engine: THINKING decoding chunk=20.04 t/s\n'
-    + '09:40:49 jucee-supervisor: cannot listen: Address already in use\n' };
+    + '09:40:46 ds4-supervisor: launch: the engine is given: orchard-engine --ctx 8192\n'
+    + '09:40:48 orchard-engine: THINKING decoding chunk=20.04 t/s\n'
+    + '09:40:49 orchard-supervisor: cannot listen: Address already in use\n' };
   const change = (id, value) => {
     $('#' + id).value = value;
     $('#' + id).dispatchEvent(new win.Event(id === 'logs-search' ? 'input' : 'change', { bubbles: true }));
@@ -7250,7 +7250,7 @@ async function logsSuite() {
     ($$('#logs-text .log-entry').length === 2)
     && (!!$('#logs-text .k-work') && !!$('#logs-text .k-think'))
     && ($('#logs-text .log-time').textContent === '09:40:45'
-    && $('#logs-text .log-source').textContent === 'jucee-engine'
+    && $('#logs-text .log-source').textContent === 'orchard-engine'
     && $('#logs-text .log-message').textContent === 'prefill chunk 17/17 avg=46.55 t/s'));
   change('logs-voice', 'supervisor');
   change('logs-voice', 'all');
@@ -7271,7 +7271,7 @@ async function logsSuite() {
   await new Promise(resolve => setTimeout(resolve, 1100)); win.URL.revokeObjectURL = oldRevoke;
   change('logs-search', '');
   $('#logs-follow').click();
-  fixture.logs.text += '09:40:50 jucee-engine: decoding chunk=19.50 t/s\n';
+  fixture.logs.text += '09:40:50 orchard-engine: decoding chunk=19.50 t/s\n';
   await sleep(1100);
   $('#logs-latest').click();
   ok('jump resumes following', $('#logs-follow').textContent === 'Following' && $('#logs-latest').hidden);
@@ -7665,7 +7665,7 @@ async function portSuite() {
       && $('#engine-nav a') && $('#engine-nav a').textContent === 'Network')
     && ($('#engine-port-move').disabled === true),
     (cards.map((c) => c.id).join(',') + ' | ' + ($('#engine-nav a') ? $('#engine-nav a').textContent : 'no nav')) + " | " + ('disabled=' + $('#engine-port-move').disabled));
-  $('#engine-port-value').value = '47291';
+  $('#engine-port-value').value = '47300';
   $('#engine-port-value').dispatchEvent(new win.Event('input'));
   ok('then it can be pressed', $('#engine-port-move').disabled === false, 'disabled=' + $('#engine-port-move').disabled);
   fixture.portRefusal = 'Mac Studio is running a model: stop it, then move the port';
@@ -7673,7 +7673,7 @@ async function portSuite() {
   await sleep(400);
   ok('a refusal is said in the supervisor\u2019s own sentence, and nothing moves',
     /running a model/.test($('#engine-port-note').textContent) && $('#engine-port-note').hidden === false
-      && fixture.lastPortMove && fixture.lastPortMove.port === 47291
+      && fixture.lastPortMove && fixture.lastPortMove.port === 47300
       && win.getComputedStyle($('#engine-port-note')).paddingLeft
         === win.getComputedStyle($('#engine-port .field-row')).paddingLeft,
     $('#engine-port-note').textContent + ' | pad=' + win.getComputedStyle($('#engine-port-note')).paddingLeft
@@ -7683,12 +7683,12 @@ async function portSuite() {
   await sleep(400);
   win.__ds4portFollowCancel();
   ok('a move says how many Macs are moving and to which port',
-    /\(2\)/.test($('#engine-port-note').textContent) && /47291/.test($('#engine-port-note').textContent),
+    /\(2\)/.test($('#engine-port-note').textContent) && /47300/.test($('#engine-port-note').textContent),
     $('#engine-port-note').textContent);
   {
     const hostInput = $('#engine-host-value');
     const hostSave = $('#engine-host-save');
-    const loadedDefault = !$('#engine-host-row').hidden && hostInput.value === 'jucee' && hostSave.disabled === true;
+    const loadedDefault = !$('#engine-host-row').hidden && hostInput.value === 'orchard' && hostSave.disabled === true;
     hostInput.value = '-bad-name';
     hostInput.dispatchEvent(new win.Event('input'));
     const badOff = hostSave.disabled === true;
@@ -7704,7 +7704,7 @@ async function portSuite() {
       && hostInput.value === 'studio-lab'
       && hostSave.disabled === true
       && $('#api-addr-text').textContent === 'http://studio-lab.local:8000/v1';
-    fixture.clusterHost = 'jucee';
+    fixture.clusterHost = 'orchard';
     fixture.clusterHostActive = false;
     ok('cluster name validates, normalizes .local, saves across the cluster, and drives the cluster API URL when active',
       loadedDefault && badOff && dotLocalOff && validOn && saved,
@@ -7761,17 +7761,17 @@ async function setupSuite() {
   ok('Your Macs shows and clears the Local Network warning live when localNetworkBlocked toggles',
     blockedShown && blockedCleared, 'shown=' + blockedShown + ' cleared=' + blockedCleared);
   fixture.firewallBlocked = true;
-  fixture.firewallEnginePath = '/opt/custom/Jucee.app/Contents/Resources/jucee-engine';
-  for (let i = 0; i < 40 && !/Allow incoming connections for jucee-engine/.test(body()); i++) await sleep(100);
-  const fwShown = /Allow incoming connections for jucee-engine/.test(body())
+  fixture.firewallEnginePath = '/opt/custom/Orchard.app/Contents/Resources/orchard-engine';
+  for (let i = 0; i < 40 && !/Allow incoming connections for orchard-engine/.test(body()); i++) await sleep(100);
+  const fwShown = /Allow incoming connections for orchard-engine/.test(body())
     && !/Network > Firewall > Options/.test(body());
-  const fwBanner = /Allow incoming connections for jucee-engine on this Mac/.test(($('#banner') || {}).textContent || '')
+  const fwBanner = /Allow incoming connections for orchard-engine on this Mac/.test(($('#banner') || {}).textContent || '')
     && !/Network > Firewall > Options/.test(($('#banner') || {}).textContent || '');
-  const savedSysSettings = win.juceeSystemSettings;
+  const savedSysSettings = win.orchardSystemSettings;
   const savedWebkit = win.webkit;
   const sysPosted = [];
-  win.juceeSystemSettings = { localNetwork: true, firewall: true };
-  win.webkit = { messageHandlers: { juceeSystemSettings: { postMessage: (m) => sysPosted.push(m) } } };
+  win.orchardSystemSettings = { localNetwork: true, firewall: true };
+  win.webkit = { messageHandlers: { orchardSystemSettings: { postMessage: (m) => sysPosted.push(m) } } };
   fixture.firewallBlocked = false;
   await sleep(150);
   fixture.firewallBlocked = true;
@@ -7785,19 +7785,19 @@ async function setupSuite() {
   for (let i = 0; i < 40 && (($('#banner .banner-action') || {}).textContent || '') !== 'Open Settings'; i++) await sleep(100);
   const fwMaskedByLocalNet = /Allow Local Network access/.test(($('#banner') || {}).textContent || '')
     && (($('#banner .banner-action') || {}).textContent || '') === 'Open Settings'
-    && !/Allow incoming connections for jucee-engine/.test(($('#banner') || {}).textContent || '');
+    && !/Allow incoming connections for orchard-engine/.test(($('#banner') || {}).textContent || '');
   if (fwMaskedByLocalNet) $('#banner').click();
   const setupLnBtn = $$('#setup-body button').find((b) => b.textContent === 'Open Settings');
   const setupLnBtnOk = !!setupLnBtn && setupLnBtn.getAttribute('type') === 'button';
   if (setupLnBtn) setupLnBtn.click();
-  if (savedSysSettings === undefined) delete win.juceeSystemSettings; else win.juceeSystemSettings = savedSysSettings;
+  if (savedSysSettings === undefined) delete win.orchardSystemSettings; else win.orchardSystemSettings = savedSysSettings;
   if (savedWebkit === undefined) delete win.webkit; else win.webkit = savedWebkit;
   fixture.localNetworkBlocked = false;
   fixture.firewallBlocked = false;
   fixture.firewallEnginePath = undefined;
-  for (let i = 0; i < 40 && (/Allow incoming connections for jucee-engine/.test(body()) || /Allow Local Network access/.test(body())); i++) await sleep(100);
-  const fwCleared = !/Allow incoming connections for jucee-engine/.test(body())
-    && !/Allow incoming connections for jucee-engine/.test(($('#banner') || {}).textContent || '');
+  for (let i = 0; i < 40 && (/Allow incoming connections for orchard-engine/.test(body()) || /Allow Local Network access/.test(body())); i++) await sleep(100);
+  const fwCleared = !/Allow incoming connections for orchard-engine/.test(body())
+    && !/Allow incoming connections for orchard-engine/.test(($('#banner') || {}).textContent || '');
   const fwClicks = sysPosted.filter((x) => x === 'firewall').length;
   const lnClicks = sysPosted.filter((x) => x === 'localNetwork').length;
   ok('Your Macs and the top banner show and clear the Firewall warning live with native action buttons when firewallBlocked toggles',
@@ -7857,7 +7857,7 @@ async function setupSuite() {
     best === 'GLM 5.3 Flash' && bestTier === 'Fresh' && bestTierIcon && alts.join(',') === 'Qwen3.8 Flash Next' && primary.join(',') === 'Download GLM 5.3 Flash',
     best + ' (' + bestTier + ', svg=' + bestTierIcon + ') | ' + alts.join(',') + ' | ' + primary.join(','));
   const altBtn = $('#setup-body .setup-alt-btn');
-  const cssText = fs.readFileSync(path.join(__dirname, '..', 'console/styles.css'), 'utf8');
+  const cssText = fs.readFileSync(path.join(__dirname, '..', 'app/console/styles.css'), 'utf8');
   const noShrinkRule = /\.setup-body\s*>\s*\*\s*\{[^}]*flex-shrink\s*:\s*0/.test(cssText);
   altBtn.click();
   await sleep(100);
@@ -7960,10 +7960,10 @@ async function setupSuite() {
   {
     const msgs = [];
     const savedWebkit = win.webkit;
-    const savedFlag = win.juceeSetupWindow;
-    const savedTb = win.juceeThunderbolt;
-    win.juceeSetupWindow = true;
-    win.webkit = { messageHandlers: { juceeSetup: { postMessage: (m) => msgs.push(m) } } };
+    const savedFlag = win.orchardSetupWindow;
+    const savedTb = win.orchardThunderbolt;
+    win.orchardSetupWindow = true;
+    win.webkit = { messageHandlers: { orchardSetup: { postMessage: (m) => msgs.push(m) } } };
     $('#add-machines-dialog').setAttribute('open', '');
     win.__ds4openSetup();
     const closedAddMachines = !$('#add-machines-dialog').open;
@@ -7982,7 +7982,7 @@ async function setupSuite() {
       && !doc.body.classList.contains('in-setup-window')
       && !doc.documentElement.classList.contains('in-setup-window')
       && msgs.join(',') === 'open,close';
-    win.juceeThunderbolt = { needed: false, checked: false, applying: false, error: '' };
+    win.orchardThunderbolt = { needed: false, checked: false, applying: false, error: '' };
     win.__ds4openSetup();
     await sleep(150);
     pressNamed('Get started').click();
@@ -7990,20 +7990,20 @@ async function setupSuite() {
     pressNamed('Continue').click();
     await sleep(150);
     const checkingShown = /Checking Thunderbolt/.test(body());
-    win.juceeThunderboltChanged({ needed: true, checked: true, applying: false, error: 'Thunderbolt Bridge holds en2' });
+    win.orchardThunderboltChanged({ needed: true, checked: true, applying: false, error: 'Thunderbolt Bridge holds en2' });
     await sleep(100);
     const errorShown = /Thunderbolt Bridge holds en2/.test(body());
-    win.juceeThunderboltChanged({ needed: true, checked: true, applying: true, error: '' });
+    win.orchardThunderboltChanged({ needed: true, checked: true, applying: true, error: '' });
     await sleep(100);
     const applyingShown = /Setting up Thunderbolt/.test(body());
-    win.juceeThunderboltChanged({ needed: false, checked: true, applying: false, error: '' });
+    win.orchardThunderboltChanged({ needed: false, checked: true, applying: false, error: '' });
     await sleep(100);
     const doneShown = /Thunderbolt is set up/.test(body());
     $('#setup-close').click();
     await sleep(100);
-    if (savedFlag === undefined) delete win.juceeSetupWindow; else win.juceeSetupWindow = savedFlag;
+    if (savedFlag === undefined) delete win.orchardSetupWindow; else win.orchardSetupWindow = savedFlag;
     if (savedWebkit === undefined) delete win.webkit; else win.webkit = savedWebkit;
-    if (savedTb === undefined) delete win.juceeThunderbolt; else win.juceeThunderbolt = savedTb;
+    if (savedTb === undefined) delete win.orchardThunderbolt; else win.orchardThunderbolt = savedTb;
     win.__ds4openSetup();
     const browserNotCompact = !doc.body.classList.contains('in-setup-window');
     $('#setup-close').click();
@@ -8046,8 +8046,8 @@ async function wizardSuite() {
 
   const savedPeers = fixture.peers;
   const GiB = 1073741824;
-  const mac = (friendlyName, host, chipId, mem, keyed, more) => Object.assign({ name: friendlyName + ' (47291)', host,
-    port: 47291, self: false, offline: false, probe: { supervisor: Object.assign({ clusterKeyed: keyed,
+  const mac = (friendlyName, host, chipId, mem, keyed, more) => Object.assign({ name: friendlyName + ' (47300)', host,
+    port: 47300, self: false, offline: false, probe: { supervisor: Object.assign({ clusterKeyed: keyed,
       node: { friendlyName, chipId, productName: friendlyName }, host: { memoryPhysicalBytes: mem * GiB } },
     (more && more.sup) || {}) } }, (more && more.peer) || {});
   fixture.peers = Object.assign({}, savedPeers, { peers: (savedPeers.peers || []).concat([
@@ -8068,7 +8068,7 @@ async function wizardSuite() {
   const listed = $$('#add-machines-list li').map(said);
   const want = ['Mac Studio 1|Apple M3 Ultra · 512 GiB|Secure', 'Mac mini|Apple M4 · 32 GiB|Secure',
     'Mac mini 2020|Macmini9,1|Install'];
-  ok("only Macs there is something to do on are listed: running Jucee to secure, and to install; none already keyed (+2 more)",
+  ok("only Macs there is something to do on are listed: running Orchard to secure, and to install; none already keyed (+2 more)",
     (listed.join(' / ') === want.join(' / '))
     && ($$('#add-machines-list .add-machines-group-title').length === 2
       && !rowOf('Spare Mac'))
@@ -8078,7 +8078,7 @@ async function wizardSuite() {
 
   rowOf('Mac Studio 1').querySelector('button').click();
   await sleep(500);
-  ok("a Mac running Jucee with Remote Login is secured over SSH: its login, its host key, and no code (+1 more)",
+  ok("a Mac running Orchard with Remote Login is secured over SSH: its login, its host key, and no code (+1 more)",
     (shown('#add-machines-login') && /SHA256:fixtureKeyForStudio1local/.test($('#add-machines-hostkey').textContent)
       && !$('#add-machines-key').classList.contains('is-code') && !(fixture.joinPosts || []).length
       && $('#add-machines-title').textContent === 'Secure Mac Studio 1')
@@ -8154,7 +8154,7 @@ async function wizardSuite() {
   await sleep(500);
   rowOf('Mac mini 2020').querySelector('button').click();
   await sleep(500);
-  ok('a Mac without Jucee is installed on over SSH',
+  ok('a Mac without Orchard is installed on over SSH',
     $('#add-machines-title').textContent === 'Install on Mac mini 2020' && presses().join(',') === 'Back,Install',
     $('#add-machines-title').textContent + ' | ' + presses().join(','));
   $('#add-machines-password').value = 'p4ss word';
@@ -8176,10 +8176,10 @@ async function wizardSuite() {
   rowOf('Mac mini').querySelector('button').click();
   await sleep(500);
   const inv = (fixture.joinPosts || []).find((x) => x.p === 'cluster/invite') || {};
-  ok("a Mac running Jucee with no Remote Login is secured by the code its own screen shows (+1 more)",
+  ok("a Mac running Orchard with no Remote Login is secured by the code its own screen shows (+1 more)",
     ($('#add-machines-key').textContent === '123 456' && $('#add-machines-title').textContent === 'Secure Mac mini'
       && presses().join(',') === 'Back,Codes match' && primaries() === 1 && !shown('#add-machines-login')
-      && inv.body && inv.body.host === 'mini.local' && inv.body.port === '47291')
+      && inv.body && inv.body.host === 'mini.local' && inv.body.port === '47300')
     && ($('#add-machines-key').querySelectorAll('.code-digit').length === 6
       && $('#add-machines-key').classList.contains('is-code') && $('#add-machines-key').textContent === '123 456'),
     ($('#add-machines-key').textContent + ' | ' + $('#add-machines-note').textContent + ' | ' + presses().join(',')) + " | " + ($('#add-machines-key').innerHTML));
@@ -8220,11 +8220,11 @@ async function wizardSuite() {
   const brand = $('.header .header-brand');
   const css = fs.readFileSync(path.join(DIR, 'styles.css'), 'utf8');
   const faces = [...css.matchAll(/@font-face\s*{[^}]*url\("([^"]+)"\)/g)].map((m) => m[1]);
-  ok("the header carries the jucee. wordmark and the mark, from the bundle, and no dialog repeats them (+1 more)",
-    (!!brand && brand.textContent === 'jucee.' && brand.querySelector('img').getAttribute('src') === 'jucee-web-mark.svg'
-      && fs.existsSync(path.join(DIR, 'jucee-web-mark.svg'))
-      && !$('#add-machines-dialog img[src="jucee-web-mark.svg"]')
-      && !$('.rail img[src="jucee-web-mark.svg"]'))
+  ok("the header carries the orchard. wordmark and the mark, from the bundle, and no dialog repeats them (+1 more)",
+    (!!brand && brand.textContent === 'orchard.' && brand.querySelector('img').getAttribute('src') === 'orchard-web-mark.svg'
+      && fs.existsSync(path.join(DIR, 'orchard-web-mark.svg'))
+      && !$('#add-machines-dialog img[src="orchard-web-mark.svg"]')
+      && !$('.rail img[src="orchard-web-mark.svg"]'))
     && (faces.length === 1 && faces.every((f) => /^[A-Za-z]+\.woff2$/.test(f) && fs.existsSync(path.join(DIR, f)))
       && !/url\(\s*["']?https?:|@import/.test(css)),
     (brand ? brand.outerHTML : 'no brand in the header') + " | " + (faces.join(', ')));
@@ -8238,8 +8238,8 @@ async function wizardSuite() {
   $('#add-machines-close').click();
   await sleep(200);
   const airdropSent = [];
-  win.juceeAirDrop = true;
-  win.webkit = { messageHandlers: { juceeAirDrop: { postMessage: (m) => { airdropSent.push(m); } } } };
+  win.orchardAirDrop = true;
+  win.webkit = { messageHandlers: { orchardAirDrop: { postMessage: (m) => { airdropSent.push(m); } } } };
   $('#topo-add-machines').click();
   await sleep(500);
   const offered = $('#add-machines-airdrop').hidden === false;
@@ -8252,7 +8252,7 @@ async function wizardSuite() {
   await sleep(500);
   $('#add-machines-close').click();
   await sleep(200);
-  delete win.juceeAirDrop;
+  delete win.orchardAirDrop;
   delete win.webkit;
   fixture.addState = null;
   fixture.candidates = null;
@@ -8403,7 +8403,7 @@ async function topologySuite() {
     let stored = '';
     for (let i = 0; i < win.localStorage.length; i++) {
       const key = win.localStorage.key(i);
-      if (key && key.indexOf('jucee-requests-') === 0) stored += win.localStorage.getItem(key) || '';
+      if (key && key.indexOf('orchard-requests-') === 0) stored += win.localStorage.getItem(key) || '';
     }
     fixture.state = saved;
     await sleep(1300);
@@ -11365,7 +11365,7 @@ async function benchScoreSuite() {
   fixture.bench = { active: false };
   fixture.lastBenchBody = null;
   fixture.benchDeletes = [];
-  try { win.localStorage.removeItem('jucee-bench-tests'); } catch (e) { }
+  try { win.localStorage.removeItem('orchard-bench-tests'); } catch (e) { }
   const bar = () => $('#bench-runbar').textContent.replace(/\s+/g, ' ');
   const pickModel = async (id) => {
     $('#model-picker-toggle').dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
@@ -11682,7 +11682,7 @@ async function benchSuite() {
   fixture.benchResults = JSON.parse(fs.readFileSync(path.join(DIR, 'mock', 'bench-results.json'), 'utf8')).results;
   fixture.lastBenchBody = null;
   fixture.benchDeletes = [];
-  try { win.localStorage.removeItem('jucee-bench-tests'); } catch (e) { }
+  try { win.localStorage.removeItem('orchard-bench-tests'); } catch (e) { }
 
   $('#tab-bench').click();
   await sleep(1200);
@@ -11818,22 +11818,22 @@ async function benchSuite() {
 
   {
     const savedPeers = fixture.peers;
-    const foreignOffline = { name: 'Foreign VM', nodeId: 'foreign-vm-01', host: 'foreign-vm.local', port: 47291,
+    const foreignOffline = { name: 'Foreign VM', nodeId: 'foreign-vm-01', host: 'foreign-vm.local', port: 47300,
       model: null, seenSecondsAgo: 0, self: false, offline: true, member: false, everMember: false,
       ip: null, route: null, cables: [], addresses: [], probe: null };
-    const foreignOnline = { name: 'Foreign Mac', nodeId: 'foreign-mac-02', host: 'foreign-mac.local', port: 47291,
+    const foreignOnline = { name: 'Foreign Mac', nodeId: 'foreign-mac-02', host: 'foreign-mac.local', port: 47300,
       model: null, seenSecondsAgo: 1, self: false, offline: false, member: false, everMember: false,
       ip: '192.168.16.99', route: null, cables: [], addresses: ['192.168.16.99'],
       probe: { answered: true, cors: true, build: 'test', rttMs: 2,
         supervisor: { role: 'supervisor', nodeId: 'foreign-mac-02', localNetworkBlocked: true,
           node: { friendlyName: 'Foreign Mac', productName: 'Mac mini' }, host: { memoryPhysicalBytes: 64 * 1024 ** 3 }, instance: { state: 'off' } } } };
-    const foreignFirewall = { name: 'Foreign Firewall', nodeId: 'foreign-fw-04', host: 'foreign-fw.local', port: 47291,
+    const foreignFirewall = { name: 'Foreign Firewall', nodeId: 'foreign-fw-04', host: 'foreign-fw.local', port: 47300,
       model: null, seenSecondsAgo: 1, self: false, offline: false, member: false, everMember: false,
       ip: '192.0.2.100', route: null, cables: [], addresses: ['192.0.2.100'],
       probe: { answered: true, cors: true, build: 'test', rttMs: 2,
         supervisor: { role: 'supervisor', nodeId: 'foreign-fw-04', localNetworkBlocked: false, firewallBlocked: true,
           node: { friendlyName: 'Foreign Firewall', productName: 'Mac mini' }, host: { memoryPhysicalBytes: 64 * 1024 ** 3 }, instance: { state: 'off' } } } };
-    const offlineMember = { name: 'Offline Member', nodeId: 'offline-mem-03', host: 'offline-mem.local', port: 47291,
+    const offlineMember = { name: 'Offline Member', nodeId: 'offline-mem-03', host: 'offline-mem.local', port: 47300,
       model: null, seenSecondsAgo: 120, self: false, offline: true, member: false, everMember: true,
       ip: null, route: null, cables: [], addresses: [], probe: null };
     fixture.peers = { ...savedPeers, peers: [...savedPeers.peers, foreignOffline, foreignOnline, foreignFirewall, offlineMember],
@@ -11848,7 +11848,7 @@ async function benchSuite() {
       const noForeignBanner = !/Foreign Mac/.test(bannerText)
         && !/Foreign Firewall/.test(bannerText)
         && !/Allow Local Network/.test(bannerText)
-        && !/Allow incoming connections for jucee-engine/.test(bannerText);
+        && !/Allow incoming connections for orchard-engine/.test(bannerText);
       ok('Topology hides foreign non-member peers while keeping offline cluster members, and ignores foreign Local Network and Firewall banners',
         hasOfflineMember && hidesForeignOffline && hidesForeignOnline && noForeignBanner,
         'offlineMember=' + hasOfflineMember + ' hideForeignOff=' + hidesForeignOffline
@@ -12350,7 +12350,7 @@ async function benchSuite() {
       !!fold()
         && $$('#bench-report-body .bench-entry-machine').length === 2
         && blocks().length === 2
-        && blocks()[0].split('\n')[0] === 'jucee-engine'
+        && blocks()[0].split('\n')[0] === 'orchard-engine'
         && blocks()[0].split('\n').includes('--model DeepSeek-V4-Flash-Q4.gguf')
         && blocks()[0].split('\n').includes('--dspark')
         && blocks()[0].split('\n').includes('--ctx 32768')
@@ -12585,7 +12585,7 @@ async function benchSuite() {
     $('#share-dialog-send').click();
     await sleep(200);
     const sent = fixture.shareSends[0] || {};
-    ok('Share sends exactly the shown JSON, once, as application/json, to this Jucee',
+    ok('Share sends exactly the shown JSON, once, as application/json, to this Orchard',
       fixture.shareSends.length === 1 && sent.method === 'POST' && sent.type === 'application/json'
         && sent.url === 'bench-share.json?id=20261012-214502-3f1a'
         && sent.body && sent.body.shown === shownText && sent.body.note === 'Fans on auto'
@@ -12593,8 +12593,8 @@ async function benchSuite() {
         && (fixture.directReads || []).length === 0,
       JSON.stringify({ sends: fixture.shareSends.length, sent: Object.assign({}, sent, { body: sent.body && Object.keys(sent.body) }) }));
     const link = $('#share-dialog-state a');
-    ok('a 201 says Published and links to jucee.ai/benchmarks/#run=<id>; Share becomes Done',
-      /^Published\./.test(stateText()) && !!link && link.href === 'https://jucee.ai/benchmarks/#run=abcdefgh23'
+    ok('a 201 says Published and links to github.com/ahmed86-star/orchard/benchmarks/#run=<id>; Share becomes Done',
+      /^Published\./.test(stateText()) && !!link && link.href === 'https://github.com/ahmed86-star/orchard/benchmarks/#run=abcdefgh23'
         && link.target === '_blank' && /noopener/.test(link.rel) && $('#share-dialog-send').textContent === 'Done'
         && !$('#share-dialog-send').disabled,
       JSON.stringify({ state: stateText(), href: link && link.href, button: $('#share-dialog-send').textContent }));
@@ -12605,8 +12605,8 @@ async function benchSuite() {
     const answers = [];
     for (const answer of [
       { status: 200, body: { code: 202, id: 'abcdefgh24', message: 'Thanks. This run is waiting for a quick human review before it appears.' } },
-      { status: 200, body: { code: 409, id: 'abcdefgh23', error: 'duplicate', message: 'This run was already submitted.', link: 'https://jucee.ai/benchmarks/#run=abcdefgh23' } },
-      { status: 200, body: { code: 400, error: 'implausible', message: 'These numbers cannot come from a Jucee run.' } },
+      { status: 200, body: { code: 409, id: 'abcdefgh23', error: 'duplicate', message: 'This run was already submitted.', link: 'https://github.com/ahmed86-star/orchard/benchmarks/#run=abcdefgh23' } },
+      { status: 200, body: { code: 400, error: 'implausible', message: 'These numbers cannot come from a Orchard run.' } },
       { status: 200, body: { code: 429, error: 'rate_limited', message: 'Too many submissions from here. Try again later.', retryAfter: 600 } },
     ]) {
       fixture.shareAnswer = answer;
@@ -12618,8 +12618,8 @@ async function benchSuite() {
       await sleep(60);
     }
     ok('a 202, a 409, a 400 and a 429 each show the server’s answer; a 400 shows its message',
-      doneClosed && /^Waiting for a quick review\.$/.test(answers[0]) && /^Already shared\.Open on jucee\.ai$/.test(answers[1])
-        && answers[2] === 'These numbers cannot come from a Jucee run.'
+      doneClosed && /^Waiting for a quick review\.$/.test(answers[0]) && /^Already shared\.Open on orchard\.ai$/.test(answers[1])
+        && answers[2] === 'These numbers cannot come from a Orchard run.'
         && answers[3] === 'Too many uploads. Try again in 10 minutes.',
       JSON.stringify({ doneClosed, answers }));
 
@@ -12630,7 +12630,7 @@ async function benchSuite() {
       { status: 502, body: { error: { type: 'unreachable', code: 'unreachable', message: unreachable } } },
       { status: 504, body: { error: { type: 'no_reply', code: 'no_reply', message: noReply } } },
       { throws: true },
-      { status: 403, body: { error: { type: 'read_only', code: 'read_only', message: 'This Jucee is read-only.' } } },
+      { status: 403, body: { error: { type: 'read_only', code: 'read_only', message: 'This Orchard is read-only.' } } },
     ]) {
       fixture.shareAnswer = answer;
       await openShare();
@@ -12642,7 +12642,7 @@ async function benchSuite() {
     }
     let answerLate = null;
     fixture.shareAnswer = { status: 200, hold: new Promise((r) => { answerLate = r; }),
-      body: { code: 201, id: 'abcdefgh24', link: 'https://jucee.ai/benchmarks/#run=abcdefgh24' } };
+      body: { code: 201, id: 'abcdefgh24', link: 'https://github.com/ahmed86-star/orchard/benchmarks/#run=abcdefgh24' } };
     const sendsBefore = (fixture.shareSends || []).length;
     await openShare();
     $('#share-dialog-send').click();
@@ -12661,10 +12661,10 @@ async function benchSuite() {
       reopened[0] === '' && reopened[1] === 'Share' && reopened[2] === false && reopened[3] === 1,
       JSON.stringify(reopened));
     fixture.shareAnswer = null;
-    ok('a failed upload says so in plain words, and Share can be pressed again; this Jucee’s own refusal is shown as is',
+    ok('a failed upload says so in plain words, and Share can be pressed again; this Orchard’s own refusal is shown as is',
       gone[0][0] === unreachable && gone[1][0] === noReply
         && gone[2][0] === 'Couldn’t confirm the upload. Try again.'
-        && gone[3][0] === 'This Jucee is read-only.'
+        && gone[3][0] === 'This Orchard is read-only.'
         && gone.slice(0, 3).every((g) => g[1] === 'Share' && g[2] === false),
       JSON.stringify(gone));
   }
@@ -12765,25 +12765,25 @@ async function benchSuite() {
       await sleep(400);
       return got;
     };
-    const published = await seen({ state: 'published', link: 'https://jucee.ai/benchmarks/#run=abcdefgh23' });
+    const published = await seen({ state: 'published', link: 'https://github.com/ahmed86-star/orchard/benchmarks/#run=abcdefgh23' });
     const waiting = await seen({ state: 'retry', message: "Couldn't reach Community Benchmarks.", next: 1 });
-    const refused = await seen({ state: 'refused', message: 'These numbers cannot come from a Jucee run.' });
+    const refused = await seen({ state: 'refused', message: 'These numbers cannot come from a Orchard run.' });
     const older = await seen(undefined);
     ok('a finished run says how its automatic upload went: published with a link, waiting to try again, or refused with the server\u2019s reason',
-      published.text === 'On Community Benchmarks. Open' && published.link === 'https://jucee.ai/benchmarks/#run=abcdefgh23'
+      published.text === 'On Community Benchmarks. Open' && published.link === 'https://github.com/ahmed86-star/orchard/benchmarks/#run=abcdefgh23'
         && !published.off && published.item === 'Open on Community Benchmarks'
         && published.latestText === 'On Community Benchmarks. Open'
-        && published.latestLink === 'https://jucee.ai/benchmarks/#run=abcdefgh23'
+        && published.latestLink === 'https://github.com/ahmed86-star/orchard/benchmarks/#run=abcdefgh23'
         && !published.latestOff && !published.latestHidden
         && /Open the report · Published$/.test(published.barText || '')
-        && published.barLink === 'https://jucee.ai/benchmarks/#run=abcdefgh23'
-        && waiting.text === "Not on Community Benchmarks yet. Couldn't reach Community Benchmarks. Jucee tries again on its own."
+        && published.barLink === 'https://github.com/ahmed86-star/orchard/benchmarks/#run=abcdefgh23'
+        && waiting.text === "Not on Community Benchmarks yet. Couldn't reach Community Benchmarks. Orchard tries again on its own."
         && !waiting.off && waiting.item === 'Community benchmarks'
-        && waiting.latestText === "Not on Community Benchmarks yet. Couldn't reach Community Benchmarks. Jucee tries again on its own."
+        && waiting.latestText === "Not on Community Benchmarks yet. Couldn't reach Community Benchmarks. Orchard tries again on its own."
         && !waiting.latestOff && !waiting.latestHidden
         && !waiting.barLink
-        && refused.text === 'Community Benchmarks refused this run: These numbers cannot come from a Jucee run.' && refused.off
-        && refused.latestText === 'Community Benchmarks refused this run: These numbers cannot come from a Jucee run.'
+        && refused.text === 'Community Benchmarks refused this run: These numbers cannot come from a Orchard run.' && refused.off
+        && refused.latestText === 'Community Benchmarks refused this run: These numbers cannot come from a Orchard run.'
         && refused.latestOff && !refused.latestHidden
         && !refused.barLink
         && older.text === null && older.item === 'Community benchmarks'
@@ -14602,13 +14602,13 @@ async function runSharded(jobs) {
   const { spawn, spawnSync } = require('child_process');
   const env = Object.assign({}, process.env);
   if (!env.DS4_PLANNER_BIN) {
-    const sup = path.join(__dirname, '..', 'supervisor');
+    const sup = path.join(__dirname, '..', 'engine', 'supervisor');
     const made = spawnSync('make', ['-s', '-C', sup], { stdio: ['ignore', 2, 2] });
     if (made.status !== 0) {
       console.error('console ui: the supervisor did not build');
       process.exit(2);
     }
-    env.DS4_PLANNER_BIN = path.join(sup, 'jucee-supervisor');
+    env.DS4_PLANNER_BIN = path.join(sup, 'orchard-supervisor');
   }
   const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'ds4-console-shards.'));
   for (const f of fs.existsSync(path.join(__dirname, 'out')) ? fs.readdirSync(path.join(__dirname, 'out')) : []) {

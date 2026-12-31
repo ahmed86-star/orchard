@@ -25,7 +25,7 @@ CASES = [
     "café naïve résumé Ångström ÅNGSTRÖM",
     "é ä café ́abc x́̂y",
     "a - b -- c --- d... e!! f?? g: h; i, j.",
-    "path/to/file.txt http://example.com/a/b/c ~/jucee-work/x",
+    "path/to/file.txt http://example.com/a/b/c ~/orchard-work/x",
     "x = y + z; if (a && b) { return 1; } // comment",
     "foo(bar, baz) [1, 2, 3] {\"k\": \"v\"}",
     "line one\nline two\r\nline three\n\nparagraph\r\n\r\nend",

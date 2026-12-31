@@ -1,6 +1,6 @@
 # The Topology Screen & Planner Rules
 
-Topology visualization and multi-Mac placement rules (`console/app.js` + `supervisor/planner.c`). Mechanical placement and graph-byte math live in `supervisor/planner.c`, `tests/*_graph_bytes.json`, `tests/supervisor_c_test.sh`, and `tests/console_ui_test.js`.
+Topology visualization and multi-Mac placement rules (`app/console/app.js` + `engine/supervisor/planner.c`). Mechanical placement and graph-byte math live in `engine/supervisor/planner.c`, `tests/*_graph_bytes.json`, `tests/supervisor_c_test.sh`, and `tests/console_ui_test.js`.
 
 ## Layout Tiers
 

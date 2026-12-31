@@ -1,7 +1,7 @@
 #!/bin/bash
 # Refresh the console's fixtures from a supervisor that is really answering.
 #
-# `console/mock/*.json` is what `?mock=1` draws the whole page from — the design
+# `app/console/mock/*.json` is what `?mock=1` draws the whole page from — the design
 # is reviewed against it, and the console harness reads several of them as its
 # own fixtures. They are copies of payloads a supervisor sent, kept by hand,
 # which is how a fixture comes to be missing a field the server has been sending
@@ -11,7 +11,7 @@
 # This starts a supervisor on this machine's own fixtures — the fake engine, the
 # fake downloader, the console GGUF set — reads every payload the mock mode
 # reads, and compares them, field by field, with the ones in the repository. It
-# writes nothing over `console/mock/` unless told to.
+# writes nothing over `app/console/mock/` unless told to.
 #
 #   tests/refresh_fixtures.sh                  # dump and compare
 #   tests/refresh_fixtures.sh --out /tmp/x     # keep the dump to look at
@@ -48,7 +48,7 @@ while [ $# -gt 0 ]; do
     *) echo "refresh_fixtures: unknown argument $1" >&2; exit 2 ;;
   esac
 done
-[ -x "$BIN" ] || { echo "refresh_fixtures: no supervisor at $BIN (build it with make -C supervisor)" >&2; exit 1; }
+[ -x "$BIN" ] || { echo "refresh_fixtures: no supervisor at $BIN (build it with make -C engine/supervisor)" >&2; exit 1; }
 command -v python3 >/dev/null || { echo "refresh_fixtures: python3 is needed" >&2; exit 1; }
 
 PORT=${REFRESH_PORT:-8873}
@@ -90,14 +90,14 @@ EOF
 
 cat > "$WORK/child.sh" <<'EOF'
 #!/bin/sh
-echo "0921 16:32:11 jucee-engine: chat ctx=0..7:7 prompt start"
-echo "0921 16:32:12 jucee-engine: chat ctx=0..7:7 prefill chunk 7/7 (100.0%) chunk=0.00 t/s avg=7.61 t/s 0.920s"
-echo "0921 16:32:12 jucee-engine: chat ctx=0..7:7 prompt done 0.920s"
-echo "0921 16:32:12 jucee-engine: chat ctx=0..7:7 TTFT(first generated token)=0.923s draft=0.000s"
-echo "0921 16:32:14 jucee-engine: chat ctx=7..57:50 gen=50 THINKING decoding chunk=23.21 t/s avg=23.21 t/s 2.154s"
-echo "0921 16:32:25 jucee-engine: ds4: memory: KV 0.61 GiB + buffers 0.25 GiB + resident model 87.34 GiB = 88.20 GiB planned"
-echo "0921 16:32:25 jucee-engine: ds4: memory detail: ctx=32768 prefill_cap=4096 backend=metal"
-echo "0921 16:32:27 jucee-engine: chat ctx=0..7:7 gen=351 finish=stop reason=stop token token=1 15.695s"
+echo "0921 16:32:11 orchard-engine: chat ctx=0..7:7 prompt start"
+echo "0921 16:32:12 orchard-engine: chat ctx=0..7:7 prefill chunk 7/7 (100.0%) chunk=0.00 t/s avg=7.61 t/s 0.920s"
+echo "0921 16:32:12 orchard-engine: chat ctx=0..7:7 prompt done 0.920s"
+echo "0921 16:32:12 orchard-engine: chat ctx=0..7:7 TTFT(first generated token)=0.923s draft=0.000s"
+echo "0921 16:32:14 orchard-engine: chat ctx=7..57:50 gen=50 THINKING decoding chunk=23.21 t/s avg=23.21 t/s 2.154s"
+echo "0921 16:32:25 orchard-engine: ds4: memory: KV 0.61 GiB + buffers 0.25 GiB + resident model 87.34 GiB = 88.20 GiB planned"
+echo "0921 16:32:25 orchard-engine: ds4: memory detail: ctx=32768 prefill_cap=4096 backend=metal"
+echo "0921 16:32:27 orchard-engine: chat ctx=0..7:7 gen=351 finish=stop reason=stop token token=1 15.695s"
 exec python3 "__HERE__/legacy_server.py" "$@"
 EOF
 sed -i '' "s|__HERE__|$HERE|" "$WORK/child.sh" 2>/dev/null \
@@ -105,7 +105,7 @@ sed -i '' "s|__HERE__|$HERE|" "$WORK/child.sh" 2>/dev/null \
 chmod +x "$WORK/child.sh"
 
 "$BIN" --port "$PORT" --host 127.0.0.1 --no-peers --allow-control \
-  --dashboard-dir "$ROOT/console" --models-dir "$WORK/models" \
+  --dashboard-dir "$ROOT/app/console" --models-dir "$WORK/models" \
   --registry "$WORK/models.ini" --log "$WORK/sup.log" \
   --downloader "$HERE/fake_downloader.sh" \
   --self "$WORK/child.sh" --app-bundle "$WORK/app.zip" \
@@ -151,7 +151,7 @@ with open(sys.argv[1] + ".new", "w") as f:
 done
 
 echo "refresh_fixtures: wrote $written files into $OUT"
-python3 - "$OUT" "$ROOT/console/mock" <<'DRIFT'
+python3 - "$OUT" "$ROOT/app/console/mock" <<'DRIFT'
 import json, os, sys
 dumped, committed = sys.argv[1], sys.argv[2]
 
@@ -192,8 +192,8 @@ for name in sorted(os.listdir(dumped)):
 print("refresh_fixtures: %d of the fixtures differ in their fields" % drift)
 DRIFT
 if [ "$KEEP" = "1" ]; then
-  echo "  (the dump is in $OUT; console/mock was not touched)"
+  echo "  (the dump is in $OUT; app/console/mock was not touched)"
 else
-  echo "  (console/mock was not touched)"
+  echo "  (app/console/mock was not touched)"
 fi
 echo "  (state.solo.json and state.degraded.json are hand-made and were not touched)"

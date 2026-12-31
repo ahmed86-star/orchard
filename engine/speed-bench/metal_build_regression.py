@@ -20,9 +20,9 @@ def digest(path):
 
 def app_port():
     try:
-        return int(Path.home().joinpath('.jucee', 'port').read_text().strip())
+        return int(Path.home().joinpath('.orchard', 'port').read_text().strip())
     except (OSError, ValueError):
-        return 8000 if any(Path.home().joinpath(d, 'models.ini').exists() for d in ('.jucee', '.ds4')) else 47291
+        return 8000 if any(Path.home().joinpath(d, 'models.ini').exists() for d in ('.orchard', '.ds4')) else 47300
 
 
 def app_idle():
@@ -30,7 +30,7 @@ def app_idle():
         with urllib.request.urlopen(f'http://127.0.0.1:{app_port()}/instance', timeout=2) as response:
             state = json.load(response).get('state')
         if state not in ('off', 'failed'):
-            raise RuntimeError(f'Jucee model state is {state}; refusing another large model')
+            raise RuntimeError(f'Orchard model state is {state}; refusing another large model')
     except OSError:
         pass
 
@@ -84,8 +84,8 @@ def main():
     if args.report_only:
         report(args.output)
         return
-    if subprocess.run(['pgrep', '-x', 'jucee-engine'], capture_output=True).returncode == 0:
-        raise RuntimeError('Another jucee-engine exists; stop it explicitly before benchmarking')
+    if subprocess.run(['pgrep', '-x', 'orchard-engine'], capture_output=True).returncode == 0:
+        raise RuntimeError('Another orchard-engine exists; stop it explicitly before benchmarking')
     args.output.mkdir(parents=True, exist_ok=True)
     roots = {'baseline': args.baseline.resolve(), 'candidate': args.candidate.resolve()}
     client = Path(__file__).with_name('metal_generation_bench.py').resolve()
@@ -96,7 +96,7 @@ def main():
             'source': str(root),
             'commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip(),
             'tracked_status': subprocess.check_output(['git', 'status', '--porcelain', '--untracked-files=no'], cwd=root, text=True),
-            'server_sha256': digest(root / 'jucee-engine'),
+            'server_sha256': digest(root / 'orchard-engine'),
         }
     def save():
         (args.output / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
@@ -114,11 +114,11 @@ def main():
             variants.reverse()
         for build, speculation in variants:
             app_idle()
-            if subprocess.run(['pgrep', '-x', 'jucee-engine'], capture_output=True).returncode == 0:
+            if subprocess.run(['pgrep', '-x', 'orchard-engine'], capture_output=True).returncode == 0:
                 raise RuntimeError('A competing model process appeared')
             label = f'{model_name}-{build}-{"spec" if speculation else "serial"}'
             root = roots[build]
-            command = [str(root / 'jucee-engine'), '--model', str(model), '--ctx', '262144',
+            command = [str(root / 'orchard-engine'), '--model', str(model), '--ctx', '262144',
                        '--host', '127.0.0.1', '--port', str(args.port)]
             if model_name == 'deepseek':
                 command += ['--prefill-chunk', '2048']

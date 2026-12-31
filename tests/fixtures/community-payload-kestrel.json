@@ -1,7 +1,7 @@
 {
-  "schema": "jucee.bench.v1",
+  "schema": "orchard.bench.v1",
   "client": {
-    "build": "jucee-supervisor-2458914",
+    "build": "orchard-supervisor-2458914",
     "buildsMatch": true,
     "source": "cli",
     "scrubber": "1.2.0"

@@ -27,7 +27,7 @@ RANGE_RE = re.compile(r"^bytes=(\d+)-(\d*)$")
 
 def build_c_joiner(out_dir):
     src = TOOLS_DIR / "gguf_join_split.c"
-    bin_path = Path(out_dir) / "jucee-gguf-join"
+    bin_path = Path(out_dir) / "orchard-gguf-join"
     subprocess.run(
         ["cc", "-O2", "-std=c11", "-o", str(bin_path), str(src)],
         check=True,

@@ -104,7 +104,7 @@ static bool topic_is(const char *topic, const char *name) {
 static const char *tool_name(ds4_help_tool tool) {
     switch (tool) {
     case DS4_HELP_DS4: return "ds4";
-    case DS4_HELP_SERVER: return "jucee-engine";
+    case DS4_HELP_SERVER: return "orchard-engine";
     case DS4_HELP_AGENT: return "ds4-agent";
     case DS4_HELP_BENCH: return "ds4-bench";
     case DS4_HELP_EVAL: return "ds4-eval";
@@ -117,7 +117,7 @@ static const char *tool_usage(ds4_help_tool tool) {
     case DS4_HELP_DS4:
         return "Usage: ds4 [(-p PROMPT | --prompt-file FILE)] [options]";
     case DS4_HELP_SERVER:
-        return "Usage: jucee-engine [options]";
+        return "Usage: orchard-engine [options]";
     case DS4_HELP_AGENT:
         return "Usage: ds4-agent [options]";
     case DS4_HELP_BENCH:
@@ -550,8 +550,8 @@ static void print_examples(FILE *fp, const help_colors *c, ds4_help_tool tool, c
         opt(fp, c, "coordinator", "./ds4 --role coordinator --layers 0:20 --listen 0.0.0.0 9000 -p \"Hello\" -m ds4flash.gguf");
     } else if (topic_is(topic, "runtime")) {
         if (tool == DS4_HELP_SERVER) {
-            opt(fp, c, "Metal API", "./jucee-engine -m ds4flash.gguf --metal --ctx 100000");
-            opt(fp, c, "quiet API", "./jucee-engine --power 60 --host 127.0.0.1 --port 8000");
+            opt(fp, c, "Metal API", "./orchard-engine -m ds4flash.gguf --metal --ctx 100000");
+            opt(fp, c, "quiet API", "./orchard-engine --power 60 --host 127.0.0.1 --port 8000");
         } else if (tool == DS4_HELP_AGENT) {
             opt(fp, c, "agent", "./ds4-agent -m ds4flash.gguf --ctx 100000");
             opt(fp, c, "quiet agent", "./ds4-agent --power 50");
@@ -569,13 +569,13 @@ static void print_examples(FILE *fp, const help_colors *c, ds4_help_tool tool, c
         opt(fp, c, "steer FFN", "./ds4 -p \"Write tersely\" --dir-steering-file dir.bin --dir-steering-ffn 0.8");
     } else if (topic_is(topic, "spec-prefill")) {
         if (tool == DS4_HELP_SERVER)
-            opt(fp, c, "server", "./jucee-engine --spec-prefill --ctx 100000 -m model.gguf");
+            opt(fp, c, "server", "./orchard-engine --spec-prefill --ctx 100000 -m model.gguf");
         else if (tool == DS4_HELP_AGENT)
             opt(fp, c, "agent", "./ds4-agent --spec-prefill --ctx 100000 -m model.gguf");
         else
             opt(fp, c, "one shot", "./ds4 --spec-prefill --prompt-file long.txt --ctx 32000 -m model.gguf");
     } else if (tool == DS4_HELP_SERVER || topic_is(topic, "api") || topic_is(topic, "kv-cache")) {
-        opt(fp, c, "local API", "./jucee-engine --ctx 100000 --kv-disk-dir ~/.ds4/server-kv --kv-disk-space-mb 8192");
+        opt(fp, c, "local API", "./orchard-engine --ctx 100000 --kv-disk-dir ~/.ds4/server-kv --kv-disk-space-mb 8192");
         opt(fp, c, "curl", "curl http://127.0.0.1:8000/v1/models");
     } else if (tool == DS4_HELP_AGENT || topic_is(topic, "sessions") || topic_is(topic, "tools")) {
         opt(fp, c, "interactive", "./ds4-agent");

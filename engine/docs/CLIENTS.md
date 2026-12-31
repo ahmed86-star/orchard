@@ -2,28 +2,28 @@
 
 [README](../README.md) | [Server](SERVER.md)
 
-With the Jucee app, its supervisor serves the OpenAI- and Anthropic-compatible
+With the Orchard app, its supervisor serves the OpenAI- and Anthropic-compatible
 API for the active model ([docs/PROXY.md](../../docs/PROXY.md) lists the routes)
-on the port in `~/.jucee/port` (47291 on a new install; a Mac installed before
+on the port in `~/.orchard/port` (47300 on a new install; a Mac installed before
 that default keeps 8000). A machine in a cluster asks remote clients for the
 cluster's API key as a bearer token ([docs/CLUSTER.md](../../docs/CLUSTER.md));
-local clients on loopback are never asked. If you run `jucee-engine` standalone
-without Jucee, it listens on port `8000` instead:
+local clients on loopback are never asked. If you run `orchard-engine` standalone
+without Orchard, it listens on port `8000` instead:
 
 ```sh
-./jucee-engine --ctx 100000 --kv-disk-dir ~/ds4-kv --kv-disk-space-mb 8192
+./orchard-engine --ctx 100000 --kv-disk-dir ~/ds4-kv --kv-disk-space-mb 8192
 ```
 
 Set the client's context limit no higher than the server's. Output tokens also
 consume that context; a client limit does not enlarge the server allocation.
-The examples below target Jucee on localhost (`127.0.0.1:47291`). The
-`jucee-local` placeholder is used on loopback, where no key is required. For a
-remote Mac in a cluster, change the address and replace `jucee-local` with the
+The examples below target Orchard on localhost (`127.0.0.1:47300`). The
+`orchard-local` placeholder is used on loopback, where no key is required. For a
+remote Mac in a cluster, change the address and replace `orchard-local` with the
 cluster's API key.
 
 Replace `<model-id>` below with the model you run: either its entry id in
-`~/.jucee/models.ini` (for a model from Downloads, its download name, such as
-`qwen38-q4k`) or a name from `curl -s http://127.0.0.1:47291/v1/models`.
+`~/.orchard/models.ini` (for a model from Downloads, its download name, such as
+`qwen38-q4k`) or a name from `curl -s http://127.0.0.1:47300/v1/models`.
 
 ## Pi
 
@@ -32,10 +32,10 @@ Add this provider to `~/.pi/agent/models.json`:
 ```json
 {
   "providers": {
-    "jucee": {
-      "baseUrl": "http://127.0.0.1:47291/v1",
+    "orchard": {
+      "baseUrl": "http://127.0.0.1:47300/v1",
       "api": "openai-completions",
-      "apiKey": "jucee-local",
+      "apiKey": "orchard-local",
       "compat": {
         "supportsStore": false,
         "supportsDeveloperRole": false,
@@ -64,7 +64,7 @@ Add this provider to `~/.pi/agent/models.json`:
 }
 ```
 
-Select `jucee/<model-id>` (or your active model id
+Select `orchard/<model-id>` (or your active model id
 from `/v1/models`) in Pi. This is a text-only client configuration; image use
 also requires the appropriate client input declaration and server vision
 encoder.
@@ -77,12 +77,12 @@ Merge the provider into `~/.config/opencode/opencode.json`:
 {
   "$schema": "https://opencode.ai/config.json",
   "provider": {
-    "jucee": {
-      "name": "Jucee",
+    "orchard": {
+      "name": "Orchard",
       "npm": "@ai-sdk/openai-compatible",
       "options": {
-        "baseURL": "http://127.0.0.1:47291/v1",
-        "apiKey": "jucee-local"
+        "baseURL": "http://127.0.0.1:47300/v1",
+        "apiKey": "orchard-local"
       },
       "models": {
         "<model-id>": {
@@ -95,22 +95,22 @@ Merge the provider into `~/.config/opencode/opencode.json`:
 }
 ```
 
-Select `jucee/<model-id>` as the model.
+Select `orchard/<model-id>` as the model.
 
 ## Codex CLI
 
 Use the Responses API. Add a provider to `~/.codex/config.toml`:
 
 ```toml
-[model_providers.jucee]
-name = "Jucee"
-base_url = "http://127.0.0.1:47291/v1"
+[model_providers.orchard]
+name = "Orchard"
+base_url = "http://127.0.0.1:47300/v1"
 wire_api = "responses"
 stream_idle_timeout_ms = 1000000
 ```
 
 ```sh
-codex --model <model-id> -c model_provider=jucee
+codex --model <model-id> -c model_provider=orchard
 ```
 
 ## Claude Code
@@ -121,8 +121,8 @@ model for the main agent and its secondary model roles:
 ```sh
 #!/bin/sh
 unset ANTHROPIC_API_KEY
-export ANTHROPIC_BASE_URL="http://127.0.0.1:47291"
-export ANTHROPIC_AUTH_TOKEN="jucee-local"
+export ANTHROPIC_BASE_URL="http://127.0.0.1:47300"
+export ANTHROPIC_AUTH_TOKEN="orchard-local"
 export ANTHROPIC_MODEL="<model-id>"
 export ANTHROPIC_DEFAULT_SONNET_MODEL="<model-id>"
 export ANTHROPIC_DEFAULT_HAIKU_MODEL="<model-id>"

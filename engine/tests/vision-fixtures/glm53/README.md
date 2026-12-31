@@ -5,7 +5,7 @@ cover: exact OCR, diagram order, spatial relations, screenshot diagnostics,
 photograph recognition, and rejection of an unrelated premise. The expected
 facts live in `cases.json`.
 
-Run a local `jucee-engine` with the GLM 5.3 Flash text GGUF and vision sidecar,
+Run a local `orchard-engine` with the GLM 5.3 Flash text GGUF and vision sidecar,
 then use:
 
 ```sh

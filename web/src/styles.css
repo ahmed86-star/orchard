@@ -1,0 +1,37 @@
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/figtree";
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque Variable", system-ui, sans-serif;
+  --font-sans: "Figtree Variable", system-ui, sans-serif;
+  --color-pine: #0c2a1c;
+  --color-pine-2: #133a28;
+  --color-pine-3: #1f5239;
+  --color-leaf: #6fb562;
+  --color-moss: #2f7a45;
+  --color-gold: #f0b93a;
+  --color-bark: #8a5a12;
+  --color-mist: #eef4ea;
+  --color-line: #cfdcc9;
+  --color-ink: #11261a;
+  --color-soft: #4a6153;
+}
+html { scroll-behavior: smooth; }
+body { background: var(--color-mist); color: var(--color-ink); font-family: var(--font-sans); }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; letter-spacing: -0.015em; }
+:focus-visible { outline: 3px solid var(--color-gold); outline-offset: 2px; border-radius: 4px; }
+.doc h1 { font-size: 2.1rem; line-height: 1.1; font-weight: 700; margin-bottom: 1rem; }
+.doc h2 { font-size: 1.35rem; font-weight: 700; margin: 2.2rem 0 .6rem; }
+.doc p, .doc ul, .doc ol { margin: .8rem 0; line-height: 1.65; max-width: 68ch; }
+.doc ul { list-style: disc; padding-left: 1.3rem; } .doc ol { list-style: decimal; padding-left: 1.4rem; }
+.doc li { margin: .35rem 0; }
+.doc a { color: var(--color-moss); text-decoration: underline; text-underline-offset: 3px; }
+.doc code { background: #dde8d7; border-radius: 4px; padding: .1em .35em; font-size: .9em; overflow-wrap: anywhere; }
+.doc pre { background: var(--color-pine); color: #e6f0e2; border-radius: 10px; padding: 1rem; overflow-x: auto; margin: 1rem 0; font-size: .875rem; line-height: 1.6; }
+.doc pre code { background: none; padding: 0; overflow-wrap: normal; }
+.doc .table { overflow-x: auto; } .doc table { border-collapse: collapse; margin: 1rem 0; font-size: .95rem; }
+.doc th, .doc td { border-bottom: 1px solid var(--color-line); padding: .55rem .9rem .55rem 0; text-align: left; vertical-align: top; }
+@keyframes grow { from { transform: scaleY(.2); opacity: 0; } }
+.tree { transform-origin: bottom; animation: grow .5s cubic-bezier(.2,.9,.3,1.2) backwards; }
+@media (prefers-reduced-motion: reduce) { .tree { animation: none; } html { scroll-behavior: auto; } }

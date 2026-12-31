@@ -4,7 +4,7 @@ set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 BIN=${1:-}
 JOBS=${2:-4}
-[ -n "$BIN" ] && [ -x "$BIN" ] || { echo "supervisor suite: no binary at '${BIN}' (run make in supervisor/)" >&2; exit 1; }
+[ -n "$BIN" ] && [ -x "$BIN" ] || { echo "supervisor suite: no binary at '${BIN}' (run make in engine/supervisor/)" >&2; exit 1; }
 case "$JOBS" in
   ''|*[!0-9]*|0?*) echo "supervisor suite: SUP_TEST_JOBS='$JOBS' is not a plain whole number" >&2; exit 1 ;;
 esac

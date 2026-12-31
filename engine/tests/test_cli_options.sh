@@ -26,8 +26,8 @@ assert_not_grep() {
     fi
 }
 
-BINS=(./ds4 ./jucee-engine ./ds4-bench ./ds4-agent)
-NAMES=(ds4 jucee-engine ds4-bench ds4-agent)
+BINS=(./ds4 ./orchard-engine ./ds4-bench ./ds4-agent)
+NAMES=(ds4 orchard-engine ds4-bench ds4-agent)
 
 for i in "${!BINS[@]}"; do
     name=${NAMES[$i]}; bin=${BINS[$i]}
@@ -218,8 +218,8 @@ if [ -x ./ds4-eval ]; then
     done
 fi
 
-BACKEND_BINS=(./ds4 ./jucee-engine ./ds4-bench ./ds4-agent ./ds4-eval)
-BACKEND_NAMES=(ds4 jucee-engine ds4-bench ds4-agent ds4-eval)
+BACKEND_BINS=(./ds4 ./orchard-engine ./ds4-bench ./ds4-agent ./ds4-eval)
+BACKEND_NAMES=(ds4 orchard-engine ds4-bench ds4-agent ds4-eval)
 for i in "${!BACKEND_BINS[@]}"; do
     name=${BACKEND_NAMES[$i]}; bin=${BACKEND_BINS[$i]}
     [ -x "$bin" ] || continue
@@ -353,24 +353,24 @@ if [ -x ./ds4-agent ]; then
     rm -f "$PROMPT_FILE"
 fi
 
-if [ -x ./jucee-engine ]; then
-    ./jucee-engine --batch-plain-from 3 -m /dev/null > "$LOG" 2>&1
+if [ -x ./orchard-engine ]; then
+    ./orchard-engine --batch-plain-from 3 -m /dev/null > "$LOG" 2>&1
     rc=$?
     if [ $rc -ne 0 ] &&
        grep -qE "model file is too small|another ds4 process is already running" "$LOG" &&
        ! grep -q "unknown option" "$LOG"; then
-        ok "jucee-engine --batch-plain-from reaches model loading"
+        ok "orchard-engine --batch-plain-from reaches model loading"
     else
-        fail "jucee-engine --batch-plain-from did not reach model loading"
+        fail "orchard-engine --batch-plain-from did not reach model loading"
         head -10 "$LOG" | sed 's/^/    /'
     fi
 
-    ./jucee-engine --batch-plain-from -1 -m /dev/null > "$LOG" 2>&1
+    ./orchard-engine --batch-plain-from -1 -m /dev/null > "$LOG" 2>&1
     rc=$?
     if [ $rc -eq 2 ] && grep -q "invalid value for --batch-plain-from" "$LOG"; then
-        ok "jucee-engine refuses a negative --batch-plain-from"
+        ok "orchard-engine refuses a negative --batch-plain-from"
     else
-        fail "jucee-engine accepted a negative --batch-plain-from"
+        fail "orchard-engine accepted a negative --batch-plain-from"
         head -10 "$LOG" | sed 's/^/    /'
     fi
 fi

@@ -1142,7 +1142,7 @@ static void check_coordinator_staging(void) {
     char tmp[] = "/tmp/ds4-stage-test.XXXXXX";
     char root[PATH_MAX], dirs[6][PATH_MAX];
     assert(mkdtemp(tmp) && realpath(tmp, root));
-    const char *parts[] = {".jucee", "restore-check", STAGE_RUN_ID, "generations", STAGE_RUN_ID, STAGE_RUN_ID};
+    const char *parts[] = {".orchard", "restore-check", STAGE_RUN_ID, "generations", STAGE_RUN_ID, STAGE_RUN_ID};
     for (size_t i = 0; i < sizeof(parts) / sizeof(parts[0]); i++) {
         const int n = snprintf(dirs[i], sizeof(dirs[i]), "%s/%s", i ? dirs[i - 1] : root, parts[i]);
         assert(n > 0 && (size_t)n < sizeof(dirs[i]) && mkdir(dirs[i], 0700) == 0);

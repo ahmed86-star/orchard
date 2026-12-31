@@ -10,7 +10,7 @@ machine alone, for every model its file holds:
   (the app's own defaults otherwise), one short request to warm the engine, then a fixed
   decode (48 texts of 750-1,000 tokens, the same every landing, 128 tokens out:
   the engine's own `decode.tps` in the request's record, asked for with
-  `X-Jucee-Timings: 1`, decodeTexts) and three
+  `X-Orchard-Timings: 1`, decodeTexts) and three
   rounds of a fixed prefill (the long-path gate's ~12K-token prompt with a
   fresh first line, one token out: the record's `prefill.tps`, with
   `prompt.raw` and `prompt.evaluated`). The decode figure is the mean of the 48 texts, the
@@ -21,7 +21,7 @@ machine alone, for every model its file holds:
   read GLM-5.3 Flash 5.5% and V4 Flash 7% slower after a change that 28 texts
   read 1.3% and 2.9% faster (the Studio, 2026-11-08). Then a long prompt, because a coding agent's work runs at long
   context and a gate that reads only short prompts cannot see what happens
-  there: about 116K tokens of bench/corpus.txt, its length set from a
+  there: about 116K tokens of app/bench/corpus.txt, its length set from a
   40,000-character sample's token count, under a fresh first line, and three
   questions asked of that text, 128 tokens out, the first read for the
   prompt's prefill (prefillLong) and all three for their mean decode
@@ -70,7 +70,7 @@ machine alone, for every model its file holds:
       terminal typing the model's id (or consuming a single-use approval they
       created earlier with `approve`) starts its baseline over.
   approve MODEL...   interactive terminal only: record a single-use, time-bounded
-      operator approval in ~/.jucee/speed-gate-approvals.json (--ttl HOURS,
+      operator approval in ~/.orchard/speed-gate-approvals.json (--ttl HOURS,
       default 12; --branch NAME, default current branch) so a subsequent queued
       `record` can reset that model's baseline once and consume the approval.
 
@@ -81,7 +81,7 @@ machine alone, for every model its file holds:
   round that changed nothing the model runs failed.
 
   --leader HOST (default 127.0.0.1), --file FILE (default
-  ~/.jucee/speed-gate.json), --flag FILE (default ~/.jucee/LONG-GATE-FAILED),
+  ~/.orchard/speed-gate.json), --flag FILE (default ~/.orchard/LONG-GATE-FAILED),
   --explained WHY: accepted and ignored; it passes nothing. A model named
       MODEL:stream is
   launched with SSD streaming. A model too large for the leading machine
@@ -118,7 +118,7 @@ LEVEL_READINGS = 5
 PINNED_ENV = {"muse": "DS4_MUSE_CURRENT_DATE=2026-11-24"}
 TRACE = []
 ENV_WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=\S*")
-APPROVALS_DEFAULT = "~/.jucee/speed-gate-approvals.json"
+APPROVALS_DEFAULT = "~/.orchard/speed-gate-approvals.json"
 APPROVAL_DEFAULT_TTL_HOURS = 12.0
 APPROVAL_MAX_TTL_HOURS = 48.0
 CONFIRM_CHECK = None
@@ -131,22 +131,22 @@ def pinned_env(mid):
     return " ".join(v for k, v in PINNED_ENV.items() if k in mid)
 
 
-def jucee_port():
+def orchard_port():
     try:
-        return int(os.environ.get("JUCEE_PORT") or open(os.path.expanduser("~/.jucee/port")).read().strip())
+        return int(os.environ.get("ORCHARD_PORT") or open(os.path.expanduser("~/.orchard/port")).read().strip())
     except (OSError, ValueError):
-        return 8000 if any(os.path.exists(os.path.expanduser(f"~/{d}/models.ini")) for d in (".jucee", ".ds4")) else 47291
+        return 8000 if any(os.path.exists(os.path.expanduser(f"~/{d}/models.ini")) for d in (".orchard", ".ds4")) else 47300
 
 
 _API_KEY = []
 
 
-def jucee_api_key():
+def orchard_api_key():
     if not _API_KEY:
-        key = os.environ.get("JUCEE_API_KEY", "").strip()
+        key = os.environ.get("ORCHARD_API_KEY", "").strip()
         if not key:
             try:
-                with urllib.request.urlopen(f"http://127.0.0.1:{jucee_port()}/cluster/apikey", timeout=5) as r:
+                with urllib.request.urlopen(f"http://127.0.0.1:{orchard_port()}/cluster/apikey", timeout=5) as r:
                     key = json.loads(r.read().decode()).get("apiKey") or ""
             except (OSError, ValueError):
                 key = ""
@@ -156,7 +156,7 @@ def jucee_api_key():
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LONG_PROMPT = os.path.join(HERE, "..", "tests", "long_path_gate_prompt.txt")
-CORPUS = os.path.join(HERE, "..", "bench", "corpus.txt")
+CORPUS = os.path.join(HERE, "..", "app", "bench", "corpus.txt")
 LONG_TOKENS = 116000
 LONG_CONTEXT = 131072
 LONG_SAMPLE_CHARS = 40000
@@ -177,12 +177,12 @@ SETTINGS = ["model", "ctx", "vision", "specPrefill", "specPrefillModel", "specPr
 
 def call(host, path, body=None, method=None, timeout=60, headers=None):
     data = json.dumps(body, separators=(",", ":")).encode() if body is not None else None
-    req = urllib.request.Request(f"http://{host}:{jucee_port()}{path}", data=data,
+    req = urllib.request.Request(f"http://{host}:{orchard_port()}{path}", data=data,
                                  method=method or ("POST" if data else "GET"))
     req.add_header("Content-Type", "application/json")
     for k, v in (headers or {}).items(): req.add_header(k, v)
-    if jucee_api_key():
-        req.add_header("Authorization", f"Bearer {jucee_api_key()}")
+    if orchard_api_key():
+        req.add_header("Authorization", f"Bearer {orchard_api_key()}")
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.status, json.loads(r.read().decode() or "null")
@@ -273,7 +273,7 @@ def chat(host, mid, prompt, out, prompt_cache=False):
             "max_tokens": out, "temperature": 0, "stream": False}
     if not prompt_cache:
         body["prompt_cache"] = False
-    s, d = call(host, "/v1/chat/completions", body, timeout=1800, headers={"X-Jucee-Timings": "1"})
+    s, d = call(host, "/v1/chat/completions", body, timeout=1800, headers={"X-Orchard-Timings": "1"})
     record = d.get("timings") if isinstance(d, dict) else None
     return s, record if isinstance(record, dict) else {}
 
@@ -770,7 +770,7 @@ def terminated(*_):
 
 
 def quality_baselines(host, models):
-    sys.path.insert(0, os.path.join(gate_reach.REPO, "clients"))
+    sys.path.insert(0, os.path.join(gate_reach.REPO, "app", "clients"))
     from jw import call as jw_call
     from jw import kernel_env_override, quality_access, quality_experiment, studio, verify_quality_baselines
     s, d = call(host, "/supervisor", timeout=10)
@@ -806,8 +806,8 @@ def quality_baselines(host, models):
 
 def main(argv):
     global CONFIRM_CHECK
-    opts = {"--leader": "127.0.0.1", "--file": "~/.jucee/speed-gate.json",
-            "--flag": "~/.jucee/LONG-GATE-FAILED", "--explained": "", "--settle": "120",
+    opts = {"--leader": "127.0.0.1", "--file": "~/.orchard/speed-gate.json",
+            "--flag": "~/.orchard/LONG-GATE-FAILED", "--explained": "", "--settle": "120",
             "--expect-build": "", "--approvals": APPROVALS_DEFAULT,
             "--ttl": str(int(APPROVAL_DEFAULT_TTL_HOURS)), "--branch": ""}
     args, trace, i = [], [], 0

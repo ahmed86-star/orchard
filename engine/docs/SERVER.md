@@ -1,6 +1,6 @@
-# Serving Models (`jucee-engine`)
+# Serving Models (`orchard-engine`)
 
-Behavioral contract for `engine/ds4_server.c` and `engine/ds4_kvstore.c`. CLI flags live in `jucee-engine --help`; default KV-cache parameters live in `supervisor/defaults.tsv`.
+Behavioral contract for `engine/ds4_server.c` and `engine/ds4_kvstore.c`. CLI flags live in `orchard-engine --help`; default KV-cache parameters live in `engine/supervisor/defaults.tsv`.
 
 ## HTTP Endpoints & Parity
 

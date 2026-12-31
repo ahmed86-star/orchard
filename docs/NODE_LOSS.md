@@ -1,6 +1,6 @@
 # Node Loss & Failover
 
-Peer loss detection and recovery rules (`supervisor/cluster.c`, `supervisor/launch.c`, `engine/ds4_peer_socket.h`, `engine/ds4_tp.c`). Covered end-to-end by `tests/node_loss_e2e.sh` (17 scenarios).
+Peer loss detection and recovery rules (`engine/supervisor/cluster.c`, `engine/supervisor/launch.c`, `engine/ds4_peer_socket.h`, `engine/ds4_tp.c`). Covered end-to-end by `tests/node_loss_e2e.sh` (17 scenarios).
 
 ## Core Policy Rules
 
