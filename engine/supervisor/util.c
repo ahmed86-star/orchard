@@ -736,10 +736,11 @@ static bool response_proven(const char *nonce, const char *proof, const char *bo
 
 bool http_response_proven(const char *nonce, const char *headers, const char *separator, size_t body_len) {
     if (!separator) return false;
+    static const char name[] = "X-Orchard-Proof: v1 ";
     char proof[65] = "";
     for (const char *h = strstr(headers, "\r\n"); h && h < separator; h = strstr(h + 2, "\r\n")) {
-        if (strncasecmp(h + 2, "X-Orchard-Proof: v1 ", 18) != 0) continue;
-        sscanf(h + 20, "%64[0-9a-f]", proof);
+        if (strncasecmp(h + 2, name, sizeof(name) - 1) != 0) continue;
+        sscanf(h + 2 + sizeof(name) - 1, "%64[0-9a-f]", proof);
         break;
     }
     return response_proven(nonce, proof, separator + 4, body_len);

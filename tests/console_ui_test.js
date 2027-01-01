@@ -12618,7 +12618,7 @@ async function benchSuite() {
       await sleep(60);
     }
     ok('a 202, a 409, a 400 and a 429 each show the server’s answer; a 400 shows its message',
-      doneClosed && /^Waiting for a quick review\.$/.test(answers[0]) && /^Already shared\.Open on orchard\.ai$/.test(answers[1])
+      doneClosed && /^Waiting for a quick review\.$/.test(answers[0]) && /^Already shared\.Open on github\.com\/ahmed86-star\/orchard$/.test(answers[1])
         && answers[2] === 'These numbers cannot come from a Orchard run.'
         && answers[3] === 'Too many uploads. Try again in 10 minutes.',
       JSON.stringify({ doneClosed, answers }));

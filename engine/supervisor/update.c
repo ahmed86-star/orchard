@@ -5913,7 +5913,7 @@ int split_topup_range(const char *host, int port, const char *file, const char *
         }
         unsigned long long range_end = 0;
         const char *re_hdr = strcasestr(hdr, "X-Orchard-Range-End:");
-        if (re_hdr && re_hdr < sep) range_end = strtoull(re_hdr + 18, NULL, 10);
+        if (re_hdr && re_hdr < sep) range_end = strtoull(re_hdr + sizeof("X-Orchard-Range-End:") - 1, NULL, 10);
         if (range_end <= off || range_end > want_end) { close(sfd); return -2; }
         const unsigned long long expect = range_end - off;
         const char *body_start = sep + 4;

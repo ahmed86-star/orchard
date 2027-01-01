@@ -351,7 +351,7 @@ int fetch_to_file(const char *host, int port, unsigned ifindex, const char *url_
     {
         const char *sig = strcasestr(head, "\r\nX-Orchard-Build-Signature:");
         if (sig) {
-            sig += 27;
+            sig += sizeof("\r\nX-Orchard-Build-Signature:") - 1;
             while (*sig == ' ') sig++;
             size_t n = strcspn(sig, "\r\n");
             if (n >= sizeof(t_fetch_build_sig)) n = sizeof(t_fetch_build_sig) - 1;

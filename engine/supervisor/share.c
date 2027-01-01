@@ -1583,7 +1583,7 @@ static void share_reply(jb *b, int code, const jv *ans) {
     if (share_run_id(run)) {
         share_put_key_str(&o, "id", run);
         if (code == 201 || code == 409) {
-            char link[64];
+            char link[sizeof(SHARE_LINK) + 16];
             snprintf(link, sizeof(link), SHARE_LINK "%s", run);
             share_put_key_str(&o, "link", link);
         }

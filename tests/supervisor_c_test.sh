@@ -22762,7 +22762,7 @@ import urllib.request
 from unittest import mock
 
 binary, here, work, base = Path(sys.argv[1]).resolve(), Path(sys.argv[2]), Path(sys.argv[3]), int(sys.argv[4])
-sys.path[:0] = [str(here), str(here.parent / "clients")]
+sys.path[:0] = [str(here), str(here.parent / "app" / "clients")]
 import jw
 from make_fake_gguf import BOOL, STR, U32, kv, tensor
 
