@@ -14,7 +14,7 @@ struct OmpSessionCheck {
         require(OmpLaunchPolicy.runningModelID(fromModelsData: runningBool) == "Mistral-5-Nano-95B",
                 "a /v1/models row with running:true yields its clean id")
         require(OmpLaunchPolicy.sessionArguments(fromModelsData: runningBool)
-                    == ["--model", "jucee/Mistral-5-Nano-95B"],
+                    == ["--model", "orchard/Mistral-5-Nano-95B"],
                 "running:true produces the orchard provider model argument")
 
         let runningBoolFalseOverride = models(#"{"object":"list","data":[{"id":"Old Label (running)","running":false}]}"#)
@@ -25,17 +25,17 @@ struct OmpSessionCheck {
         require(OmpLaunchPolicy.runningModelID(fromModelsData: running) == "Huggingface Q4_K_M",
                 "a running /v1/models row yields its unmarked OMP model id")
         require(OmpLaunchPolicy.sessionArguments(fromModelsData: running)
-                    == ["--model", "jucee/Huggingface Q4_K_M"],
+                    == ["--model", "orchard/Huggingface Q4_K_M"],
                 "the app launch carries the running model's orchard provider id")
 
         let twin = models(#"{"object":"list","data":[{"id":"GLM-5.3-Flash · GLM-5.3-Flash-Q4_K (running)"}]}"#)
         require(OmpLaunchPolicy.sessionArguments(fromModelsData: twin)
-                    == ["--model", "jucee/GLM-5.3-Flash · GLM-5.3-Flash-Q4_K"],
+                    == ["--model", "orchard/GLM-5.3-Flash · GLM-5.3-Flash-Q4_K"],
                 "disambiguated twin labels preserve their full id")
 
         let slash = models(#"{"object":"list","data":[{"id":"Amazon Ergo IQ2_XXS / Q2_K (running)"}]}"#)
         require(OmpLaunchPolicy.sessionArguments(fromModelsData: slash)
-                    == ["--model", "jucee/Amazon Ergo IQ2_XXS / Q2_K"],
+                    == ["--model", "orchard/Amazon Ergo IQ2_XXS / Q2_K"],
                 "model labels containing slashes are preserved")
 
         let blend = models(#"{"object":"list","data":[{"id":"fast-pipe (blend, running)"}]}"#)
