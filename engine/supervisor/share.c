@@ -33,7 +33,7 @@
 #define ORCHARD_TEAM_ID ""
 #endif
 #define SHARE_URL ORCHARD_BENCH_URL
-#define SHARE_LINK "https://github.com/ahmed86-star/orchard/benchmarks/#run="
+#define SHARE_LINK "https://orchard-ahmed86-star.replit.app/benchmarks/#run="
 #define SHARE_TEAM ORCHARD_TEAM_ID
 #define SHARE_SIGNER "anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists" \
     " and certificate leaf[field.1.2.840.113635.100.6.1.13] exists" \

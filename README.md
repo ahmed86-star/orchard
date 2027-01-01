@@ -2,6 +2,8 @@
 <h1 align="center">Orchard</h1>
 <p align="center"><b>Grow one giant AI out of all your Macs.</b></p>
 
+<p align="center"><a href="https://orchard-ahmed86-star.replit.app">Website</a> · <a href="https://orchard-ahmed86-star.replit.app/docs">Docs</a> · <a href="https://orchard-ahmed86-star.replit.app/dashboard">Demo</a></p>
+
 Orchard joins the Macs you own into one private cluster and runs open models too large for any one of them. It is a fork of [Jucee by Bitnaut](https://github.com/bitnautlabs/jucee).
 
 **Status:** early. The rename and restructure are done, there is no signed release yet, and the features in [`ROADMAP.md`](ROADMAP.md) are planned rather than built.

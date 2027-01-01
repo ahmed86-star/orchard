@@ -18088,7 +18088,7 @@ g = got[0]
 assert g["body"] == open(sys.argv[2]).read(), (g["body"][:200],)
 assert g["path"] == "/api/v1/submissions" and g["type"] == "application/json" and g["origin"] is None, g
 said = json.load(open(sys.argv[3]))
-assert said == {"code": 201, "id": "abcdefgh23", "link": "https://github.com/ahmed86-star/orchard/benchmarks/#run=abcdefgh23"}, said
+assert said == {"code": 201, "id": "abcdefgh23", "link": "https://orchard-ahmed86-star.replit.app/benchmarks/#run=abcdefgh23"}, said
 ' "$WORK/community-got" "$WORK/share-shown.json" "$WORK/share-sent.json" 2>"$WORK/share.err" \
   && ok "Share sends exactly the shown JSON, once, and says where it was published" \
   || bad "Share sends exactly the shown JSON, once, and says where it was published" "HTTP $code $(tail -c 400 "$WORK/share.err")"
@@ -18570,7 +18570,7 @@ auto_get /bench/results | python3 -c '
 import json, sys
 rows = {r["id"]: r for r in json.load(sys.stdin)["results"]}
 up = rows[sys.argv[1]]["upload"]
-assert up == {"state": "published", "link": "https://github.com/ahmed86-star/orchard/benchmarks/#run=abcdefgh34"}, up
+assert up == {"state": "published", "link": "https://orchard-ahmed86-star.replit.app/benchmarks/#run=abcdefgh34"}, up
 ' "$OK_ID" 2>"$AUTO_DIR/err" \
   && ok "the list of results says where each run was published" \
   || bad "the list of results says where each run was published" "$(tail -c 300 "$AUTO_DIR/err")"
@@ -31535,7 +31535,7 @@ http.server.HTTPServer(('127.0.0.1', port), H).serve_forever()
 PYEOF
 NOTICE_HTTP_PID=$!
 cat > "$NOTICE_DIR/payload.json" <<'JSON'
-{"id":"bench-2026-12","title":"Community Benchmarks","text":"See how your Mac compares with others.","href":"https://github.com/ahmed86-star/orchard/benchmarks/","cta":"View benchmarks"}
+{"id":"bench-2026-12","title":"Community Benchmarks","text":"See how your Mac compares with others.","href":"https://orchard-ahmed86-star.replit.app/benchmarks/","cta":"View benchmarks"}
 JSON
 HOME="$NOTICE_DIR/home" \
   ORCHARD_NOTICE_URL="http://127.0.0.1:$NOTICE_HTTP/notice.json" \
@@ -31565,7 +31565,7 @@ def wait_for(pred, timeout=6.0):
 
 ok1, d1 = wait_for(lambda d: (d.get("notice") or {}).get("id") == "bench-2026-12")
 n1 = d1.get("notice") or {}
-assert ok1 and n1.get("title") == "Community Benchmarks" and n1.get("href") == "https://github.com/ahmed86-star/orchard/benchmarks/" and n1.get("cta") == "View benchmarks", f"step1={n1}"
+assert ok1 and n1.get("title") == "Community Benchmarks" and n1.get("href") == "https://orchard-ahmed86-star.replit.app/benchmarks/" and n1.get("cta") == "View benchmarks", f"step1={n1}"
 
 with open(ppath, "w") as f:
     json.dump({"id": "xss-test", "text": "Safe text only", "href": "javascript:alert(1)", "cta": "Bad"}, f)

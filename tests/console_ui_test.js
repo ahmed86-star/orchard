@@ -432,7 +432,7 @@ function fixtureFetch(url, opts) {
       if (action === 'share') {
         (fixture.shareSends = fixture.shareSends || []).push({ id, url: p, method, type, body: sent });
         const a = fixture.shareAnswer
-          || { status: 200, body: { code: 201, id: 'abcdefgh23', link: 'https://github.com/ahmed86-star/orchard/benchmarks/#run=abcdefgh23' } };
+          || { status: 200, body: { code: 201, id: 'abcdefgh23', link: 'https://orchard-ahmed86-star.replit.app/benchmarks/#run=abcdefgh23' } };
         if (a.throws) return Promise.reject(new TypeError('Failed to fetch'));
         if (a.hold) return a.hold.then(() => send(a.status, a.body));
         return send(a.status, a.body);
@@ -1395,7 +1395,7 @@ async function railSuite() {
           id: 'bench-2026-12',
           title: 'Community Benchmarks',
           text: 'See how your Mac compares with others.',
-          href: 'https://github.com/ahmed86-star/orchard/benchmarks/',
+          href: 'https://orchard-ahmed86-star.replit.app/benchmarks/',
           cta: 'View benchmarks',
         };
         await until(() => wrap && !wrap.hidden && titleEl.textContent === 'Community Benchmarks');
@@ -1404,7 +1404,7 @@ async function railSuite() {
             && titleEl.textContent === 'Community Benchmarks'
             && textEl.textContent === 'See how your Mac compares with others.'
             && !ctaEl.hidden && ctaEl.textContent === 'View benchmarks'
-            && ctaEl.getAttribute('href') === 'https://github.com/ahmed86-star/orchard/benchmarks/'
+            && ctaEl.getAttribute('href') === 'https://orchard-ahmed86-star.replit.app/benchmarks/'
             && ctaEl.getAttribute('target') === '_blank',
           JSON.stringify({ hidden: wrap.hidden, title: titleEl.textContent, text: textEl.textContent, ctaHidden: ctaEl.hidden, cta: ctaEl.textContent, href: ctaEl.getAttribute('href') }));
 
@@ -12593,8 +12593,8 @@ async function benchSuite() {
         && (fixture.directReads || []).length === 0,
       JSON.stringify({ sends: fixture.shareSends.length, sent: Object.assign({}, sent, { body: sent.body && Object.keys(sent.body) }) }));
     const link = $('#share-dialog-state a');
-    ok('a 201 says Published and links to github.com/ahmed86-star/orchard/benchmarks/#run=<id>; Share becomes Done',
-      /^Published\./.test(stateText()) && !!link && link.href === 'https://github.com/ahmed86-star/orchard/benchmarks/#run=abcdefgh23'
+    ok('a 201 says Published and links to orchard-ahmed86-star.replit.app/benchmarks/#run=<id>; Share becomes Done',
+      /^Published\./.test(stateText()) && !!link && link.href === 'https://orchard-ahmed86-star.replit.app/benchmarks/#run=abcdefgh23'
         && link.target === '_blank' && /noopener/.test(link.rel) && $('#share-dialog-send').textContent === 'Done'
         && !$('#share-dialog-send').disabled,
       JSON.stringify({ state: stateText(), href: link && link.href, button: $('#share-dialog-send').textContent }));
@@ -12605,7 +12605,7 @@ async function benchSuite() {
     const answers = [];
     for (const answer of [
       { status: 200, body: { code: 202, id: 'abcdefgh24', message: 'Thanks. This run is waiting for a quick human review before it appears.' } },
-      { status: 200, body: { code: 409, id: 'abcdefgh23', error: 'duplicate', message: 'This run was already submitted.', link: 'https://github.com/ahmed86-star/orchard/benchmarks/#run=abcdefgh23' } },
+      { status: 200, body: { code: 409, id: 'abcdefgh23', error: 'duplicate', message: 'This run was already submitted.', link: 'https://orchard-ahmed86-star.replit.app/benchmarks/#run=abcdefgh23' } },
       { status: 200, body: { code: 400, error: 'implausible', message: 'These numbers cannot come from a Orchard run.' } },
       { status: 200, body: { code: 429, error: 'rate_limited', message: 'Too many submissions from here. Try again later.', retryAfter: 600 } },
     ]) {
@@ -12618,7 +12618,7 @@ async function benchSuite() {
       await sleep(60);
     }
     ok('a 202, a 409, a 400 and a 429 each show the server’s answer; a 400 shows its message',
-      doneClosed && /^Waiting for a quick review\.$/.test(answers[0]) && /^Already shared\.Open on github\.com\/ahmed86-star\/orchard$/.test(answers[1])
+      doneClosed && /^Waiting for a quick review\.$/.test(answers[0]) && /^Already shared\.Open on Community Benchmarks$/.test(answers[1])
         && answers[2] === 'These numbers cannot come from a Orchard run.'
         && answers[3] === 'Too many uploads. Try again in 10 minutes.',
       JSON.stringify({ doneClosed, answers }));
@@ -12642,7 +12642,7 @@ async function benchSuite() {
     }
     let answerLate = null;
     fixture.shareAnswer = { status: 200, hold: new Promise((r) => { answerLate = r; }),
-      body: { code: 201, id: 'abcdefgh24', link: 'https://github.com/ahmed86-star/orchard/benchmarks/#run=abcdefgh24' } };
+      body: { code: 201, id: 'abcdefgh24', link: 'https://orchard-ahmed86-star.replit.app/benchmarks/#run=abcdefgh24' } };
     const sendsBefore = (fixture.shareSends || []).length;
     await openShare();
     $('#share-dialog-send').click();
@@ -12765,18 +12765,18 @@ async function benchSuite() {
       await sleep(400);
       return got;
     };
-    const published = await seen({ state: 'published', link: 'https://github.com/ahmed86-star/orchard/benchmarks/#run=abcdefgh23' });
+    const published = await seen({ state: 'published', link: 'https://orchard-ahmed86-star.replit.app/benchmarks/#run=abcdefgh23' });
     const waiting = await seen({ state: 'retry', message: "Couldn't reach Community Benchmarks.", next: 1 });
     const refused = await seen({ state: 'refused', message: 'These numbers cannot come from a Orchard run.' });
     const older = await seen(undefined);
     ok('a finished run says how its automatic upload went: published with a link, waiting to try again, or refused with the server\u2019s reason',
-      published.text === 'On Community Benchmarks. Open' && published.link === 'https://github.com/ahmed86-star/orchard/benchmarks/#run=abcdefgh23'
+      published.text === 'On Community Benchmarks. Open' && published.link === 'https://orchard-ahmed86-star.replit.app/benchmarks/#run=abcdefgh23'
         && !published.off && published.item === 'Open on Community Benchmarks'
         && published.latestText === 'On Community Benchmarks. Open'
-        && published.latestLink === 'https://github.com/ahmed86-star/orchard/benchmarks/#run=abcdefgh23'
+        && published.latestLink === 'https://orchard-ahmed86-star.replit.app/benchmarks/#run=abcdefgh23'
         && !published.latestOff && !published.latestHidden
         && /Open the report · Published$/.test(published.barText || '')
-        && published.barLink === 'https://github.com/ahmed86-star/orchard/benchmarks/#run=abcdefgh23'
+        && published.barLink === 'https://orchard-ahmed86-star.replit.app/benchmarks/#run=abcdefgh23'
         && waiting.text === "Not on Community Benchmarks yet. Couldn't reach Community Benchmarks. Orchard tries again on its own."
         && !waiting.off && waiting.item === 'Community benchmarks'
         && waiting.latestText === "Not on Community Benchmarks yet. Couldn't reach Community Benchmarks. Orchard tries again on its own."

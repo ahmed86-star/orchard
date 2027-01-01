@@ -4564,7 +4564,7 @@ const ENGINE_FIELDS = [
   { key: 'memoryGuardAggressive', group: 'ram', label: 'Aggressive memory guard', type: 'checkbox',
     tip: 'Gives every launch more of this machine’s memory: macOS keeps 4 GiB free instead of 6, other apps keep a fifth of their memory instead of half, and the balanced guard’s 10 GiB minimum is off.' },
   { key: 'communityUpload', group: 'community', label: 'Upload finished benchmarks', type: 'checkbox', keepOnReset: true,
-    tip: 'Off unless you turn it on. Sends each finished benchmark to Community Benchmarks on github.com/ahmed86-star/orchard.' },
+    tip: 'Off unless you turn it on. Sends each finished benchmark to Community Benchmarks on the Orchard website.' },
   { key: 'kvDiskDir', group: 'disk', label: 'Cache folder', placeholder: KV_DISK_DEFAULT_DIR, wide: true,
     tip: 'Where saved conversations are kept, so an earlier conversation resumes without re-reading it.' },
   { key: 'kvDiskSpaceMb', group: 'disk', label: 'On disk', placeholder: '4', unit: 'GB',
@@ -13142,7 +13142,7 @@ function syncShareDialog() {
   else if (said) {
     state.append(document.createTextNode(said.text));
     if (said.link) {
-      const a = el('a', null, 'Open on github.com/ahmed86-star/orchard');
+      const a = el('a', null, 'Open on Community Benchmarks');
       a.href = said.link;
       a.target = '_blank';
       a.rel = 'noopener';
