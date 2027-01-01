@@ -26,7 +26,7 @@ import gguf_fixture as fx
 
 MUX_SCRIPT = TOOLS / "ergo_fresh_mux.py"
 JOIN_SCRIPT = TOOLS / "gguf_join_split.py"
-RECIPE_SCRIPT = TOOLS.parent.parent / "recipes" / "ergo-iq2-mxfp4" / "ergo-iq2-mxfp4.sh"
+RECIPE_SCRIPT = TOOLS.parent / "recipes" / "ergo-iq2-mxfp4" / "ergo-iq2-mxfp4.sh"
 RANGE_RE = re.compile(r"^bytes=(\d+)-(\d*)$")
 
 

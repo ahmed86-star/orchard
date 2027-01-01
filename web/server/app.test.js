@@ -22,6 +22,7 @@ test('a submission waits for review, then shows once approved', async (t) => {
   const post = (body) => fetch(`${at}/v1/submissions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const list = async () => (await (await fetch(`${at}/v1/benchmarks`)).json()).results;
 
+  assert.equal((await fetch(at)).status, 200);
   const made = await post(good());
   assert.equal(made.status, 202);
   const { id } = await made.json();

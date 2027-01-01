@@ -16,7 +16,7 @@ export function createApp(store, { adminToken = '', perHour = 10 } = {}) {
   app.set('trust proxy', 1);
   app.use('/api', express.json({ limit: '256kb' }));
 
-  app.get('/api/health', (_req, res) => res.json({ ok: true, store: store.kind }));
+  app.get(['/api', '/api/health'], (_req, res) => res.json({ ok: true, store: store.kind }));
   app.get('/api/v1/benchmarks', async (_req, res) => res.json({ results: await store.published() }));
 
   app.post('/api/v1/submissions', async (req, res) => {
